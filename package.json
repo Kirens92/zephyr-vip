@@ -1,0 +1,9 @@
+{
+  "name": "zephyr-vip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Streamer leaderboard & giveaway platform with Kick login and provably-fair draws",
+  "main": "server.js",
+  "scripts": { "start": "node --no-warnings server.js" },
+  "engines": { "node": ">=22.5" }
+}

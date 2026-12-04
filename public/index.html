@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZEPHYR | Miesięczny Leaderboard &amp; Giveaways</title>
+  <meta name="description" content="Miesięczny leaderboard, giveaway'e z weryfikacją provably fair i logowaniem przez Kick.">
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a href="/" class="logo"><img src="/logo.svg" alt="" width="34" height="34"><span data-brand>ZEPHYR</span><small>.VIP</small></a>
+    <nav class="links" id="links">
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="#giveaways">Giveaways</a>
+      <a href="#casinos">Partnerzy</a>
+      <a href="#eligibility">Sprawdź status</a>
+      <a href="#winners">Zwycięzcy</a>
+      <a href="#fair">Fair Play</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-right">
+      <div id="auth"></div>
+      <button class="burger" id="burger" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="pill"><i class="dot"></i> Miesięczny leaderboard <span id="monthLabel"></span></span>
+      <h1 class="grad-text" id="pool">$10,000</h1>
+      <p class="sub">Rywalizuj o pulę nagród, dołączaj do giveawayów przez swoje konto Kick i sprawdzaj każde losowanie samodzielnie.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#giveaways">Dołącz do giveawayów</a>
+        <a class="btn btn-ghost" href="#leaderboard">Zobacz ranking</a>
+      </div>
+      <p class="cd-label">Koniec miesiąca za</p>
+      <div class="countdown" id="monthCd"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <section id="leaderboard">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Ranking</span><h2>Leaderboard miesiąca</h2><p>Ranking resetuje się pierwszego dnia każdego miesiąca. Nagrody trafiają do najlepszych graczy.</p></div>
+      <div id="lb"><div class="skeleton"></div></div>
+    </div>
+  </section>
+
+  <section id="giveaways">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Giveaways</span><h2>Dołącz i wygraj</h2><p>Jedno konto Kick = jeden zapis. Każdy użytkownik może wygrać maksymalnie raz w miesiącu.</p></div>
+      <div class="center"><div class="tabs"><button class="on" data-tab="open">Aktywne</button><button data-tab="past">Zakończone</button></div></div>
+      <div id="gaNotice"></div>
+      <div class="cards" id="gaList"><div class="skeleton"></div></div>
+    </div>
+  </section>
+
+  <section id="casinos" hidden>
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Partnerzy</span><h2>Polecane kasyna</h2><p>Zarejestruj się z naszego linku i użyj kodu, aby odebrać bonus oraz liczyć się w leaderboardzie.</p></div>
+      <div class="partners" id="casinoList"></div>
+      <p class="disclaimer center">Linki partnerskie. Możemy otrzymać prowizję za rejestrację. 18+. Graj odpowiedzialnie.</p>
+    </div>
+  </section>
+
+  <section id="eligibility">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Przejrzystość</span><h2>Czy już wygrałeś w tym miesiącu?</h2><p>Sprawdź status dowolnego użytkownika Kick. Dane są publiczne, żeby każdy mógł zweryfikować zasady.</p></div>
+      <div class="split">
+        <div class="panel">
+          <h3>Sprawdź użytkownika</h3>
+          <p>Wpisz nazwę z Kick, aby zobaczyć czy może wziąć udział w kolejnych giveawayach.</p>
+          <form class="input-row" id="eligForm"><input type="text" id="eligName" placeholder="Nazwa użytkownika Kick" maxlength="64" required autocomplete="off"><button class="btn btn-primary" type="submit">Sprawdź</button></form>
+          <div class="result" id="eligRes" role="status"></div>
+        </div>
+        <div class="panel">
+          <h3>Jak działa zasada miesiąca?</h3>
+          <p>Reguły są egzekwowane automatycznie przez system.</p>
+          <ol class="steps">
+            <li><div><b>Logujesz się przez Kick</b><span>Tożsamość potwierdza Kick, bez haseł i bez fałszywych kont.</span></div></li>
+            <li><div><b>Zapisujesz się raz</b><span>System blokuje duplikaty zapisów na to samo losowanie.</span></div></li>
+            <li><div><b>Wygrana blokuje do końca miesiąca</b><span>Zwycięzca jest pomijany w kolejnych losowaniach do 1. dnia następnego miesiąca.</span></div></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="winners">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Hall of Fame</span><h2>Ostatni zwycięzcy</h2><p>Każde losowanie ma publiczny dowód. Kliknij „Weryfikuj”, aby sprawdzić wynik.</p></div>
+      <div class="winners" id="winList"></div>
+    </div>
+  </section>
+
+  <section id="fair">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">Provably Fair</span><h2>Losowanie, które możesz sprawdzić</h2><p>Nie musisz nam ufać. Matematyka pokazuje, że wynik nie został zmieniony po fakcie.</p></div>
+      <div class="split">
+        <div class="panel">
+          <h3>Jak to działa</h3><p>Trzy kroki, które wykluczają manipulację.</p>
+          <ol class="steps">
+            <li><div><b>Zobowiązanie przed losowaniem</b><span>Przy tworzeniu giveawayu publikujemy hash SHA-256 tajnego ziarna (seed).</span></div></li>
+            <li><div><b>Zamknięcie listy uczestników</b><span>Lista kwalifikujących się osób jest sortowana i haszowana, więc nie da się jej podmienić.</span></div></li>
+            <li><div><b>Ujawnienie ziarna</b><span>Po losowaniu pokazujemy seed. Każdy może przeliczyć HMAC-SHA256 i wskazać tego samego zwycięzcę.</span></div></li>
+          </ol>
+        </div>
+        <div class="panel">
+          <h3>Zweryfikuj losowanie</h3><p>Podaj numer giveawayu (widoczny przy zakończonych losowaniach).</p>
+          <form class="input-row" id="verForm"><input type="number" id="verId" min="1" placeholder="Numer giveawayu, np. 1" required><button class="btn btn-primary" type="submit">Weryfikuj</button></form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">FAQ</span><h2>Najczęstsze pytania</h2></div>
+      <div class="faq">
+        <details><summary>Jak dołączyć do giveawayu?</summary><p>Zaloguj się przyciskiem „Zaloguj przez Kick”, a następnie kliknij „Dołącz” przy aktywnym giveawayu.</p></details>
+        <details><summary>Czy mogę wygrać więcej niż raz w miesiącu?</summary><p>Nie. Po wygranej jesteś automatycznie pomijany w kolejnych losowaniach do końca miesiąca kalendarzowego (strefa czasowa Europe/Warsaw).</p></details>
+        <details><summary>Jakie dane pobieracie z Kick?</summary><p>Tylko publiczny identyfikator, nazwę użytkownika i awatar (zakres user:read). Nie mamy dostępu do hasła ani do akcji na Twoim koncie.</p></details>
+        <details><summary>Jak sprawdzić, że losowanie było uczciwe?</summary><p>Wejdź na stronę weryfikacji. Przeglądarka sama przeliczy hash ziarna, hash listy uczestników i HMAC, a potem wskaże zwycięzcę.</p></details>
+        <details><summary>Kiedy resetuje się ranking?</summary><p>Pierwszego dnia każdego miesiąca o północy czasu polskiego.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>© <span id="yr"></span> <span data-brand>ZEPHYR</span>. Wszelkie prawa zastrzeżone.</div>
+      <nav><a href="/terms">Regulamin giveawayów</a><a href="/privacy">Polityka prywatności</a><a href="/verify">Weryfikacja losowań</a></nav>
+    </div>
+    <p class="disclaimer">18+. Treści dotyczące hazardu są przeznaczone wyłącznie dla osób pełnoletnich. Hazard wiąże się z ryzykiem utraty środków. Graj odpowiedzialnie. Strona nie jest powiązana z Kick.com ani nie jest przez nią wspierana.</p>
+  </div>
+</footer>
+
+<dialog id="devDlg">
+  <form method="dialog" id="devForm">
+    <h3>Logowanie testowe</h3><p>Tryb deweloperski: Kick OAuth nie jest skonfigurowany. Wpisz dowolną nazwę.</p>
+    <div class="input-row"><input type="text" id="devName" placeholder="np. TestUser" pattern="[A-Za-z0-9_]{2,25}" required><button class="btn btn-kick" type="submit">Wejdź</button></div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

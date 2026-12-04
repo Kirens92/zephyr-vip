@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Panel admina | ZEPHYR</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a href="/" class="logo"><img src="/logo.svg" alt="" width="34" height="34"><span>ZEPHYR</span><small>ADMIN</small></a>
+  <button class="btn btn-ghost btn-sm" id="out" hidden>Wyloguj</button>
+</div></header>
+<main><section><div class="wrap">
+  <div class="panel" id="gate" style="max-width:460px;margin:0 auto">
+    <h3>Panel administratora</h3><p>Podaj token administratora (ADMIN_TOKEN z konfiguracji serwera).</p>
+    <form class="input-row" id="gateForm"><input type="password" id="tok" placeholder="Token" required autocomplete="current-password"><button class="btn btn-primary">Wejdź</button></form>
+  </div>
+
+  <div id="app" hidden>
+    <div class="atabs" id="atabs">
+      <button class="on" data-t="stats">📊 Statystyki</button>
+      <button data-t="casinos">🎰 Kasyna i reflinki</button>
+      <button data-t="giveaways">🎁 Giveaway'e</button>
+      <button data-t="leaderboard">🏆 Leaderboard</button>
+    </div>
+
+    <!-- STATS -->
+    <div data-pane="stats">
+      <div class="input-row" style="max-width:260px;margin-bottom:18px">
+        <select id="range" class="btn btn-ghost" style="background:var(--card);color:var(--text);width:100%">
+          <option value="7">Ostatnie 7 dni</option><option value="30" selected>Ostatnie 30 dni</option><option value="90">Ostatnie 90 dni</option>
+        </select>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="panel">
+        <h3>Ruch w czasie</h3>
+        <div class="legend"><span><i style="background:#8b5cf6"></i>Wejścia</span><span><i style="background:#22d3ee"></i>Unikalni (dziennie)</span><span><i style="background:#fbbf24"></i>Kliknięcia w reflinki</span></div>
+        <div id="chart"></div>
+      </div>
+      <div class="two">
+        <div class="panel"><h3>Kliknięcia w kasyna</h3><div class="rank" id="topCasinos"></div></div>
+        <div class="panel"><h3>Źródła wejść</h3><div class="rank" id="topRef"></div></div>
+        <div class="panel"><h3>Najpopularniejsze strony</h3><div class="rank" id="topPages"></div></div>
+      </div>
+      <p class="mono" style="margin-top:16px">Statystyki są bezciasteczkowe: nie zapisujemy adresów IP, tylko dzienny, solony hash. Boty są pomijane. „Unikalni” to suma unikalnych odwiedzających z każdego dnia.</p>
+    </div>
+
+    <!-- CASINOS -->
+    <div data-pane="casinos" hidden>
+      <div class="panel">
+        <h3 id="cFormTitle">Dodaj kasyno</h3><p>Reflink jest ukryty na stronie. Odwiedzający klikają <code>/go/ID</code>, a Ty widzisz liczbę kliknięć.</p>
+        <form class="form2" id="cForm">
+          <label>Nazwa<input type="text" id="cName" maxlength="60" required></label>
+          <label>Reflink (https://...)<input type="text" id="cUrl" maxlength="2000" required placeholder="https://kasyno.com/?ref=twoj_kod"></label>
+          <label>Bonus (np. 200% do $1000)<input type="text" id="cBonus" maxlength="120"></label>
+          <label>Kod promocyjny<input type="text" id="cCode" maxlength="40"></label>
+          <label class="full">Krótki opis<input type="text" id="cDesc" maxlength="300"></label>
+          <label>Logo: wgraj plik (PNG/JPG/WEBP, do 1.5 MB)<input type="file" id="cFile" accept="image/png,image/jpeg,image/webp"></label>
+          <label>…albo adres logo (https://)<input type="text" id="cLogo" maxlength="500"></label>
+          <label>Kolejność (mniejsza = wyżej)<input type="number" id="cSort" value="0"></label>
+          <label class="check-row" style="align-self:end"><input type="checkbox" id="cActive" checked> Widoczne na stronie</label>
+          <div class="full" style="display:flex;gap:10px"><button class="btn btn-primary" id="cSave">Zapisz kasyno</button><button type="button" class="btn btn-ghost" id="cCancel" hidden>Anuluj edycję</button></div>
+        </form>
+      </div>
+      <div class="panel" style="margin-top:22px"><h3>Twoje kasyna</h3><div class="alist" id="cList"></div></div>
+    </div>
+
+    <!-- GIVEAWAYS -->
+    <div data-pane="giveaways" hidden>
+      <div class="admin-grid">
+        <div class="panel">
+          <h3>Nowy giveaway</h3><p>Przy tworzeniu publikowany jest hash ziarna. Samo ziarno zostaje ukryte do losowania.</p>
+          <form class="form" id="gaForm">
+            <label>Tytuł<input type="text" id="gTitle" maxlength="120" required></label>
+            <label>Nagroda (np. $500)<input type="text" id="gPrize" maxlength="120" required></label>
+            <label>Opis<input type="text" id="gDesc" maxlength="500"></label>
+            <label>Koniec zapisów (czas lokalny; losowanie odbędzie się automatycznie)<input type="datetime-local" id="gEnd" required></label>
+            <button class="btn btn-primary">Utwórz giveaway</button>
+          </form>
+        </div>
+        <div class="panel"><h3>Giveaway'e</h3><div class="alist" id="list"></div></div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div data-pane="leaderboard" hidden>
+      <div class="panel" style="max-width:720px">
+        <h3>Leaderboard miesiąca</h3><p>Jedna linia na gracza: <code>nazwa, obrót, nagroda</code>. Zapis zastępuje obecny ranking.</p>
+        <form class="form" id="lbForm">
+          <label>Pula nagród (USD)<input type="number" id="lbPool" min="0" value="10000"></label>
+          <label>Wiersze<textarea id="lbRows" placeholder="KrakenSlots, 482310, $3000"></textarea></label>
+          <button class="btn btn-primary">Zapisz ranking</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div></section></main>
+<div class="toasts" id="toasts"></div>
+<script src="/admin.js" defer></script>
+</body>
+</html>
