@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" fill="none">
+<defs>
+  <radialGradient id="glow" cx="50%" cy="48%" r="50%"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".55"/><stop offset=".55" stop-color="#22d3ee" stop-opacity=".12"/><stop offset="1" stop-color="#06070c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+  <linearGradient id="goldDark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#92400e"/></linearGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+  <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f55"/><stop offset="1" stop-color="#12152b"/></linearGradient>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+
+<circle cx="260" cy="250" r="240" fill="url(#glow)"/>
+
+<!-- orbit rings -->
+<g stroke="url(#ring)" stroke-width="1.500" opacity=".55">
+  <ellipse cx="260" cy="265" rx="215" ry="70" transform="rotate(-16 260 265)"/>
+  <ellipse cx="260" cy="265" rx="185" ry="52" transform="rotate(14 260 265)" stroke-dasharray="3 9"/>
+  <circle cx="260" cy="250" r="168" stroke-opacity=".35"/>
+  <circle cx="260" cy="250" r="226" stroke-opacity=".18"/>
+</g>
+
+<!-- podium base -->
+<ellipse cx="260" cy="438" rx="128" ry="26" fill="#000" opacity=".45" filter="url(#soft)"/>
+<path d="M150 418h220l16 22H134z" fill="url(#base)" stroke="#3b4170" stroke-width="1.500"/>
+<ellipse cx="260" cy="418" rx="110" ry="19" fill="#1c2040" stroke="#3b4170" stroke-width="1.500"/>
+<ellipse cx="260" cy="415" rx="94" ry="14" fill="none" stroke="url(#ring)" stroke-width="2" opacity=".9"/>
+
+<!-- trophy -->
+<g>
+  <path d="M184 168h-40a34 34 0 0 0 0 68h44" stroke="url(#gold)" stroke-width="13" stroke-linecap="round" fill="none"/>
+  <path d="M336 168h40a34 34 0 0 1 0 68h-44" stroke="url(#gold)" stroke-width="13" stroke-linecap="round" fill="none"/>
+  <path d="M180 126h160v68c0 50-36 82-80 82s-80-32-80-82z" fill="url(#gold)"/>
+  <path d="M180 126h46c-14 36-14 96 34 150-44 0-80-32-80-82z" fill="#fff" opacity=".28"/>
+  <path d="M310 126h30v68c0 44-28 74-64 80 26-22 40-60 34-148z" fill="url(#goldDark)" opacity=".55"/>
+  <path d="M180 126h160" stroke="#fff6cf" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+  <rect x="244" y="272" width="32" height="64" rx="6" fill="url(#gold)"/>
+  <rect x="244" y="272" width="12" height="64" rx="6" fill="#fff" opacity=".25"/>
+  <path d="M206 392c0-30 24-56 54-56s54 26 54 56z" fill="url(#gold)"/>
+  <path d="M206 392c0-30 24-56 54-56-18 14-26 34-22 56z" fill="#fff" opacity=".25"/>
+  <rect x="196" y="388" width="128" height="26" rx="8" fill="url(#goldDark)"/>
+  <rect x="196" y="388" width="128" height="9" rx="4" fill="#fde68a" opacity=".6"/>
+  <!-- star emblem -->
+  <path d="M260 160l10.500 21.500 23.500 3.400-17 16.600 4 23.400L260 213.600l-21 11.300 4-23.400-17-16.600 23.500-3.400z" fill="#fff8dc" opacity=".95"/>
+</g>
+
+<!-- floating coins -->
+<g>
+  <g transform="translate(92 118) rotate(-18)"><ellipse rx="30" ry="30" fill="url(#gold)"/><ellipse rx="22" ry="22" fill="none" stroke="#b45309" stroke-width="3" opacity=".6"/><path d="M-6 -12h12M0 -12v24M-8 10h16" stroke="#92400e" stroke-width="4" stroke-linecap="round" opacity=".8"/></g>
+  <g transform="translate(436 150) rotate(14)"><ellipse rx="24" ry="24" fill="url(#gold)"/><ellipse rx="17" ry="17" fill="none" stroke="#b45309" stroke-width="3" opacity=".6"/><path d="M-5 -9h10M0 -9v18M-6 8h12" stroke="#92400e" stroke-width="3.500" stroke-linecap="round" opacity=".8"/></g>
+  <g transform="translate(70 330) rotate(22)"><ellipse rx="20" ry="20" fill="url(#gold)"/><ellipse rx="14" ry="14" fill="none" stroke="#b45309" stroke-width="2.500" opacity=".6"/></g>
+  <g transform="translate(448 330) rotate(-10)"><ellipse rx="28" ry="28" fill="url(#gold)"/><ellipse rx="20" ry="20" fill="none" stroke="#b45309" stroke-width="3" opacity=".6"/><path d="M-6 -11h12M0 -11v22M-7 9h14" stroke="#92400e" stroke-width="4" stroke-linecap="round" opacity=".8"/></g>
+</g>
+
+<!-- gems / sparkles -->
+<g fill="#22d3ee"><path d="M150 60l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" opacity=".9"/><path d="M400 70l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#c4b5fd"/><path d="M470 248l3.500 8 8 3.500-8 3.500-3.500 8-3.500-8-8-3.500 8-3.500z"/><path d="M38 230l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fde68a"/><path d="M360 470l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#c4b5fd"/></g>
+<g stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" opacity=".7"><path d="M110 440l14 14M124 440l-14 14"/><path d="M420 430l12 12M432 430l-12 12" stroke="#22d3ee"/></g>
+</svg>

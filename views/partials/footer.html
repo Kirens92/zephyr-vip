@@ -1,0 +1,22 @@
+<footer class="site-footer">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a href="/" class="brand"><img src="/logo.svg" alt="" width="32" height="32"><span data-brand>{{BRAND}}</span><i>.VIP</i></a>
+        <p>Miesięczny leaderboard, giveaway'e i losowania, które możesz sprawdzić samodzielnie.</p>
+      </div>
+      <div><h4>Strona</h4><a href="/leaderboard">Leaderboard</a><a href="/giveaways">Giveaways</a><a href="/partners">Partnerzy</a><a href="/winners">Zwycięzcy</a></div>
+      <div><h4>Zaufanie</h4><a href="/fair-play">Fair Play</a><a href="/verify">Weryfikacja losowań</a><a href="/faq">FAQ</a></div>
+      <div><h4>Dokumenty</h4><a href="/terms">Regulamin giveawayów</a><a href="/privacy">Polityka prywatności</a></div>
+    </div>
+    <div class="foot-bottom"><span>© <span id="yr"></span> <span data-brand>{{BRAND}}</span>. Wszelkie prawa zastrzeżone.</span><span>Zbudowane z logowaniem przez Kick</span></div>
+    <p class="fine"><span class="age">18+</span>Treści dotyczące hazardu są przeznaczone wyłącznie dla osób pełnoletnich. Hazard wiąże się z ryzykiem utraty środków i może uzależniać. Graj odpowiedzialnie. Strona zawiera linki partnerskie i nie jest powiązana z Kick.com ani przez nią wspierana.</p>
+  </div>
+</footer>
+<dialog id="devDlg">
+  <form method="dialog" id="devForm">
+    <h3>Logowanie testowe</h3><p>Tryb deweloperski: Kick OAuth nie jest skonfigurowany. Wpisz dowolną nazwę.</p>
+    <div class="input-row"><input type="text" id="devName" placeholder="np. TestUser" pattern="[A-Za-z0-9_]{2,25}" required><button class="btn btn-kick" type="submit">Wejdź</button></div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>

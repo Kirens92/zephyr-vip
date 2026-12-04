@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<!--#include head-->
+<title>{{BRAND}} | Miesięczny leaderboard i giveaway'e z weryfikacją</title>
+<meta name="description" content="Miesięczny leaderboard, giveaway'e z logowaniem przez Kick i losowania provably fair, które możesz sprawdzić samodzielnie.">
+</head>
+<body data-page="home">
+<!--#include header-->
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="badge reveal"><i class="dot"></i> Leaderboard <span id="monthLabel">…</span> jest otwarty</span>
+        <h1 class="reveal d1">Wygrywaj w <span class="grad">uczciwych</span> giveawayach.</h1>
+        <p class="lead reveal d2">Rywalizuj o miesięczną pulę nagród, dołączaj do losowań przez konto Kick i sprawdzaj każdy wynik samodzielnie. Bez zaufania na słowo.</p>
+        <div class="cta reveal d3">
+          <a class="btn btn-primary btn-lg" href="/giveaways">Dołącz do giveawayów <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+          <a class="btn btn-glass btn-lg" href="/leaderboard"><svg class="ic"><use href="/icons.svg#trophy"/></svg> Zobacz ranking</a>
+        </div>
+        <div class="hero-meta reveal d3">
+          <div><b class="gold" id="pool" data-count-money>$0</b><span>pula nagród miesiąca</span></div>
+          <div><b id="hMembers" data-count>0</b><span>zarejestrowanych graczy</span></div>
+          <div><b id="hDrawn" data-count>0</b><span>zweryfikowanych losowań</span></div>
+        </div>
+      </div>
+      <div class="hero-art reveal d2">
+        <img src="/img/hero.svg" alt="Złoty puchar z monetami na tle orbit" width="560" height="560" fetchpriority="high">
+        <div class="float-card fc-a"><span class="ico"><svg class="ic"><use href="/icons.svg#crown"/></svg></span><div><small>Lider miesiąca</small><b id="fcLeader">…</b></div></div>
+        <div class="float-card fc-b"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><div><small>Ostatni zwycięzca</small><b id="fcWinner">…</b></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="marquee" aria-label="Ostatni zwycięzcy"><div class="marquee-track" id="ticker"></div></div>
+
+  <section class="section tight">
+    <div class="container">
+      <div class="stats">
+        <div class="glass stat reveal"><span class="ico"><svg class="ic"><use href="/icons.svg#users"/></svg></span><b data-count id="sMembers">0</b><span>Użytkowników z Kick</span></div>
+        <div class="glass stat reveal d1"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><b data-count id="sDrawn">0</b><span>Rozlosowanych giveawayów</span></div>
+        <div class="glass stat reveal d2"><span class="ico"><svg class="ic"><use href="/icons.svg#bolt"/></svg></span><b data-count id="sEntries">0</b><span>Zapisów do losowań</span></div>
+        <div class="glass stat reveal d3"><span class="ico"><svg class="ic"><use href="/icons.svg#shield"/></svg></span><b>100%</b><span>Losowań do weryfikacji</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="sec-head reveal"><span class="eyebrow"><svg class="ic"><use href="/icons.svg#sparkle"/></svg> Wszystko w jednym miejscu</span><h2>Ranking, nagrody i partnerzy</h2><p>Zobacz, kto prowadzi, co możesz wygrać i skąd odebrać bonusy.</p></div>
+      <div class="bento">
+        <div class="glass b-card b-lb reveal">
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#trophy"/></svg> Top 3 tego miesiąca</div>
+          <h3>Leaderboard</h3>
+          <div class="mini-lb" id="miniLb"><div class="skeleton" style="height:190px"></div></div>
+          <a class="link-arrow" href="/leaderboard">Pełny ranking <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+        </div>
+        <div class="glass b-card b-ga reveal d1">
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#gift"/></svg> Najbliższe losowanie</div>
+          <div id="featGa"><div class="skeleton" style="height:230px"></div></div>
+        </div>
+        <div class="glass b-card b-pa reveal">
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#link"/></svg> Partnerzy</div>
+          <h3>Bonusy powitalne i kody</h3>
+          <p>Zarejestruj się z naszego linku, użyj kodu i odbierz bonus.</p>
+          <div class="logo-row" id="miniCasinos"></div>
+          <a class="link-arrow" href="/partners">Zobacz partnerów <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+        </div>
+        <div class="glass b-card b-fp reveal d1">
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#shield"/></svg> Provably fair</div>
+          <h3>Sprawdź każde losowanie</h3>
+          <p>Hash ziarna publikujemy przed losowaniem. Po nim każdy może przeliczyć wynik we własnej przeglądarce.</p>
+          <div class="hash-demo" id="hashDemo">SHA-256(seed) = …</div>
+          <a class="link-arrow" href="/fair-play">Jak to działa <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="sec-head reveal"><span class="eyebrow">Jak to działa</span><h2>Trzy kroki do wygranej</h2></div>
+      <div class="steps">
+        <div class="glass step reveal"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#kick"/></svg></span><h3>Zaloguj się przez Kick</h3><p>Jedno kliknięcie. Bez haseł i formularzy, a my widzimy tylko publiczny profil.</p></div>
+        <div class="glass step reveal d1"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#gift"/></svg></span><h3>Dołącz do giveawayu</h3><p>Jeden zapis na losowanie. Wygrana blokuje kolejne do końca miesiąca.</p></div>
+        <div class="glass step reveal d2"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#shield"/></svg></span><h3>Zweryfikuj wynik</h3><p>Po losowaniu ujawniamy ziarno. Przeglądarka sama potwierdzi zwycięzcę.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tight">
+    <div class="container">
+      <div class="cta-banner reveal">
+        <h2>Gotowy, żeby <span class="grad">wygrać</span>?</h2>
+        <p>Zaloguj się kontem Kick i dołącz do trwających giveawayów. Zajmie to mniej niż minutę.</p>
+        <div class="cta"><a class="btn btn-primary btn-lg" href="/giveaways">Zobacz aktywne giveaway'e</a><a class="btn btn-glass btn-lg" href="/faq">Mam pytania</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+</body>
+</html>

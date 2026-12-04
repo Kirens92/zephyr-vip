@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<!--#include head-->
+<title>Giveaways | {{BRAND}}</title>
+<meta name="description" content="Aktywne giveaway'e. Zaloguj się przez Kick, dołącz i wygraj. Jedna wygrana na użytkownika w miesiącu.">
+</head>
+<body data-page="giveaways">
+<!--#include header-->
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#gift"/></svg></div>
+      <h1 class="reveal d1">Dołącz i <span class="grad">wygraj</span></h1>
+      <p class="reveal d2">Jedno konto Kick to jeden zapis na losowanie. Każdy może wygrać maksymalnie raz w miesiącu.</p>
+    </div>
+  </section>
+  <section class="section tight">
+    <div class="container">
+      <div class="center"><div class="tabs reveal"><button class="on" data-tab="open">Aktywne</button><button data-tab="past">Zakończone</button></div></div>
+      <div id="gaNotice"></div>
+      <div class="cards" id="gaList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="container">
+      <div class="sec-head reveal"><span class="eyebrow">Przejrzystość</span><h2>Czy już wygrałeś w tym miesiącu?</h2><p>Dane są publiczne, żeby każdy mógł zweryfikować zasady.</p></div>
+      <!--#include elig-->
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+</body>
+</html>
