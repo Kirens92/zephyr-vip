@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <!--#include head-->
-<title>Fair Play i weryfikacja | {{BRAND}}</title>
-<meta name="description" content="Losowania provably fair: hash ziarna przed losowaniem, ujawnienie po, weryfikacja w przeglądarce.">
+<title>Fair Play and verification | {{BRAND}}</title>
+<meta name="description" content="Provably fair draws: seed hash before the draw, seed revealed after, verified in your browser.">
 </head>
 <body data-page="fair-play">
 <!--#include header-->
@@ -11,18 +11,18 @@
   <section class="page-hero">
     <div class="container">
       <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#shield"/></svg></div>
-      <h1 class="reveal d1">Losowanie, które możesz <span class="grad">sprawdzić</span></h1>
-      <p class="reveal d2">Nie musisz nam wierzyć na słowo. Matematyka pokazuje, że wynik nie został zmieniony po fakcie.</p>
+      <h1 class="reveal d1">A draw you can <span class="grad">verify</span></h1>
+      <p class="reveal d2">You do not have to take our word for it. The math shows the result was not changed after the fact.</p>
     </div>
   </section>
   <section class="section tight">
     <div class="container">
       <div class="flow">
-        <div class="glass step reveal"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#lock"/></svg></span><h3>Zobowiązanie</h3><p>Przy tworzeniu giveawayu publikujemy hash SHA-256 tajnego ziarna. Ziarna nie da się już zmienić bez zmiany hasha.</p></div>
+        <div class="glass step reveal"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#lock"/></svg></span><h3>Commitment</h3><p>When a giveaway is created we publish the SHA-256 hash of a secret seed. The seed cannot change without changing the hash.</p></div>
         <div class="arrow"><svg class="ic"><use href="/icons.svg#arrow"/></svg></div>
-        <div class="glass step reveal d1"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#users"/></svg></span><h3>Zamknięcie listy</h3><p>Lista uprawnionych osób jest sortowana i haszowana. Nie da się jej po cichu podmienić.</p></div>
+        <div class="glass step reveal d1"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#users"/></svg></span><h3>Locking the list</h3><p>The list of eligible entrants is sorted and hashed. It cannot be swapped out quietly.</p></div>
         <div class="arrow"><svg class="ic"><use href="/icons.svg#arrow"/></svg></div>
-        <div class="glass step reveal d2"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#eye"/></svg></span><h3>Ujawnienie</h3><p>Po losowaniu pokazujemy ziarno. Każdy przelicza HMAC-SHA256 i dostaje tego samego zwycięzcę.</p></div>
+        <div class="glass step reveal d2"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#eye"/></svg></span><h3>Reveal</h3><p>After the draw we show the seed. Anyone can recompute HMAC-SHA256 and get the same winner.</p></div>
       </div>
     </div>
   </section>
@@ -30,20 +30,20 @@
     <div class="container">
       <div class="split">
         <div class="glass pad reveal">
-          <h3 class="panel-title">Algorytm</h3>
-          <p class="panel-sub">Każdy krok można odtworzyć w dowolnym języku.</p>
+          <h3 class="panel-title">The algorithm</h3>
+          <p class="panel-sub">Every step can be reproduced in any language.</p>
           <ol class="list-steps">
-            <li><div><b>Uprawnieni uczestnicy</b><span>Zapisani, którzy nie wygrali jeszcze w tym miesiącu. Sortowani rosnąco po ID Kick.</span></div></li>
-            <li><div><b>Hash listy</b><span><code class="mono">SHA256(id1,id2,…)</code></span></div></li>
-            <li><div><b>HMAC</b><span><code class="mono">HMAC_SHA256(seed, "id_giveawayu:hash_listy")</code></span></div></li>
-            <li><div><b>Zwycięzca</b><span>Wartość HMAC mod liczba uczestników wskazuje indeks na liście.</span></div></li>
+            <li><div><b>Eligible entrants</b><span>Entrants who have not won yet this month, sorted ascending by Kick ID.</span></div></li>
+            <li><div><b>List hash</b><span><code class="mono">SHA256(id1,id2,…)</code></span></div></li>
+            <li><div><b>HMAC</b><span><code class="mono">HMAC_SHA256(seed, "giveaway_id:list_hash")</code></span></div></li>
+            <li><div><b>Winner</b><span>The HMAC value modulo the number of entrants selects the index in the list.</span></div></li>
           </ol>
         </div>
         <div class="glass pad reveal d1">
-          <h3 class="panel-title">Zweryfikuj losowanie</h3>
-          <p class="panel-sub">Podaj numer giveawayu (widoczny na karcie zakończonego losowania). Przeglądarka przeliczy wszystko od zera.</p>
-          <form class="input-row" id="verForm"><input type="number" id="verId" min="1" placeholder="Numer giveawayu, np. 1" required><button class="btn btn-primary" type="submit">Weryfikuj</button></form>
-          <p class="mono" style="margin-top:22px">Przykład: hash ziarna z losowania #1 widoczny jest już w chwili jego utworzenia, na długo przed wyborem zwycięzcy.</p>
+          <h3 class="panel-title">Verify a draw</h3>
+          <p class="panel-sub">Enter the giveaway number (shown on ended draw cards). Your browser recomputes everything from scratch.</p>
+          <form class="input-row" id="verForm"><input type="number" id="verId" min="1" placeholder="Giveaway number, e.g. 1" required><button class="btn btn-primary" type="submit">Verify</button></form>
+          <p class="mono" style="margin-top:22px">Example: the seed hash of draw #1 is visible from the moment it is created, long before a winner is chosen.</p>
         </div>
       </div>
     </div>

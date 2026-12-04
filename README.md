@@ -1,53 +1,53 @@
 # ZEPHYR.VIP
 
-Strona streamera: miesięczny leaderboard, giveaway'e z logowaniem przez Kick, blokada "jedna wygrana na miesiąc" i losowania provably fair.
+Streamer site with a monthly leaderboard, giveaways with Kick sign-in, a "one win per month" rule and provably fair draws.
 
-## Struktura
+## Structure
 
-- `server.js`: serwer HTTP, API, SQLite, OAuth Kick, szablony stron.
-- `views/`: podstrony (`home`, `leaderboard`, `giveaways`, `partners`, `winners`, `fair-play`, `faq`, `verify`, `terms`, `privacy`, `admin`). Wspólny układ jest w `views/partials/` (`head`, `header`, `footer`, `elig`) i wstawiany przez `<!--#include nazwa-->`. Nazwa marki to `{{BRAND}}`.
-- `public/`: `styles.css` (motyw strony), `admin.css` (panel), `app.js`, `verify.js`, `admin.js`, ikony (`icons.svg`), grafiki (`img/`), fonty (`fonts/`, Inter i Space Grotesk na licencji OFL).
+- `server.js`: HTTP server, API, SQLite, Kick OAuth and page templates.
+- `views/`: pages (`home`, `leaderboard`, `giveaways`, `partners`, `winners`, `fair-play`, `faq`, `verify`, `terms`, `privacy`, `admin`). Shared layout lives in `views/partials/` (`head`, `header`, `footer`, `elig`) and is inserted with `<!--#include name-->`. The brand name is `{{BRAND}}`.
+- `public/`: `styles.css` (site theme), `admin.css` (admin panel), `app.js`, `verify.js`, `admin.js`, icons (`icons.svg`), graphics (`img/`) and fonts (`fonts/`, Inter and Space Grotesk, OFL license).
 
-## Uruchomienie (lokalnie)
+## Run locally
 
 ```bash
-node --no-warnings server.js     # wymaga Node >= 22.5, brak zależności npm
+node --no-warnings server.js     # requires Node >= 22.5, no npm dependencies
 ```
 
-- Strona: http://localhost:3000
-- Panel admina: http://localhost:3000/admin (dev token: `admin`)
-- Bez kluczy Kick działa logowanie testowe (tylko poza `NODE_ENV=production`) i dane demo.
+- Site: http://localhost:3000
+- Admin panel: http://localhost:3000/admin (dev token: `admin`)
+- Without Kick keys a test sign-in and demo data are available (only outside `NODE_ENV=production`).
 
-## Produkcja
+## Production
 
-1. Skopiuj `.env.example` do `.env` i uzupełnij.
-2. Utwórz aplikację na https://dev.kick.com, ustaw Redirect URI na `BASE_URL/auth/kick/callback`, zakres `user:read`.
-3. Wpisz `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, silny `ADMIN_TOKEN`, `BASE_URL` (https) i `NODE_ENV=production`.
-4. Uruchom za reverse proxy z HTTPS (Caddy/Nginx). Baza SQLite leży w `data/` (rób backupy).
+1. Copy `.env.example` to `.env` and fill it in.
+2. Create an app at https://dev.kick.com, set the Redirect URI to `BASE_URL/auth/kick/callback` and the scope to `user:read`.
+3. Set `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, a strong `ADMIN_TOKEN`, `BASE_URL` (https) and `NODE_ENV=production`.
+4. Run behind a reverse proxy with HTTPS (Caddy/Nginx). The SQLite database lives in `data/` (back it up).
 
-## Wdrożenie w Coolify
+## Deploy on Coolify
 
-1. **Projekt → New Resource → Public/Private Repository** (dla prywatnego repo dodaj GitHub App albo Deploy Key), wybierz `Kirens92/zephyr-vip`, gałąź `main`.
+1. **Project → New Resource → Public/Private Repository** (for a private repo add a GitHub App or Deploy Key), pick `Kirens92/zephyr-vip`, branch `main`.
 2. **Build Pack: Dockerfile**. **Ports Exposes: `3000`**.
-3. **Domains:** wpisz `https://twoja-domena.vip` (Coolify wystawi certyfikat Let's Encrypt).
+3. **Domains:** enter `https://your-domain.vip` (Coolify issues a Let's Encrypt certificate).
 4. **Environment Variables** (Runtime):
-   `NODE_ENV=production`, `BASE_URL=https://twoja-domena.vip`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `ADMIN_TOKEN` (np. `openssl rand -hex 32`), opcjonalnie `BRAND_NAME`, `KICK_CHANNEL`, `SITE_TIMEZONE`.
-5. **Persistent Storage:** dodaj Volume Mount z docelową ścieżką `/app/data` (baza SQLite i wgrane logo). Bez tego dane znikną przy każdym deployu.
-6. **Deploy.** Po starcie wejdź na `/admin` i zaloguj się tokenem.
-7. W panelu Kick (dev.kick.com) ustaw Redirect URI: `https://twoja-domena.vip/auth/kick/callback`.
+   `NODE_ENV=production`, `BASE_URL=https://your-domain.vip`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `ADMIN_TOKEN` (e.g. `openssl rand -hex 32`), optionally `BRAND_NAME`, `KICK_CHANNEL`, `SITE_TIMEZONE`.
+5. **Persistent Storage:** add a Volume Mount with destination path `/app/data` (SQLite database and uploaded logos). Without it the data disappears on every deploy.
+6. **Deploy.** After it starts, open `/admin` and sign in with the token.
+7. In the Kick developer portal (dev.kick.com) set the Redirect URI to `https://your-domain.vip/auth/kick/callback`.
 
-Aplikacja ma działać jako **jedna replika** (SQLite, limity żądań w pamięci).
+Run the app as a **single replica** (SQLite, in-memory rate limits).
 
-## Zasady
+## Rules
 
-- Zapis: tylko zalogowany użytkownik Kick, jeden raz na giveaway.
-- Limit: kto wygrał w danym miesiącu (Europe/Warsaw), nie może się zapisać ani wygrać ponownie. Sprawdzane przy zapisie i jeszcze raz przy losowaniu.
-- Losowanie (automatyczne po `ends_at` lub ręcznie z panelu):
-  1. Przy tworzeniu publikowany jest `SHA256(seed)`.
-  2. Uprawnieni uczestnicy są sortowani po ID Kick, `entries_hash = SHA256(id1,id2,...)`.
-  3. `HMAC_SHA256(seed, "<id giveawayu>:<entries_hash>")`, indeks = wartość mod N.
-  4. Po losowaniu seed jest jawny. Strona `/verify/<id>` przelicza wszystko w przeglądarce.
+- Entry: signed-in Kick users only, once per giveaway.
+- Limit: anyone who won in a given month (in the site time zone, default Europe/Warsaw) cannot enter or win again. Checked on entry and again at draw time.
+- Draw (automatic after `ends_at` or manual from the admin panel):
+  1. `SHA256(seed)` is published when the giveaway is created.
+  2. Eligible entrants are sorted by Kick ID, `entries_hash = SHA256(id1,id2,...)`.
+  3. `HMAC_SHA256(seed, "<giveaway id>:<entries_hash>")`, index = value mod N.
+  4. After the draw the seed is public. The page `/verify/<id>` recomputes everything in the browser.
 
 ## Leaderboard
 
-Kick nie dostarcza danych o obrotach z kasyna. Dane wpisujesz w panelu admina (lub podłączasz API partnera kasyna w `PUT /api/admin/leaderboard`).
+Kick does not provide casino wagering data. Enter it in the admin panel (or connect a casino partner API through `PUT /api/admin/leaderboard`).

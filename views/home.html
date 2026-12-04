@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <!--#include head-->
-<title>{{BRAND}} | Miesięczny leaderboard i giveaway'e z weryfikacją</title>
-<meta name="description" content="Miesięczny leaderboard, giveaway'e z logowaniem przez Kick i losowania provably fair, które możesz sprawdzić samodzielnie.">
+<title>{{BRAND}} | Monthly leaderboard and verifiable giveaways</title>
+<meta name="description" content="Monthly leaderboard, giveaways with Kick sign-in and provably fair draws you can verify yourself.">
 </head>
 <body data-page="home">
 <!--#include header-->
@@ -12,21 +12,21 @@
     <div class="beams" aria-hidden="true"><i></i><i></i></div>
     <div class="container hero-grid">
       <div>
-        <span class="badge reveal"><i class="dot"></i> Leaderboard <span id="monthLabel">…</span> jest otwarty</span>
-        <h1 class="reveal d1">Wygrywaj w <span class="grad">uczciwych</span> giveawayach.</h1>
-        <p class="lead reveal d2">Rywalizuj o miesięczną pulę nagród, dołączaj do losowań przez konto Kick i sprawdzaj każdy wynik samodzielnie. Bez zaufania na słowo.</p>
+        <span class="badge reveal"><i class="dot"></i> Leaderboard <span id="monthLabel">…</span> is open</span>
+        <h1 class="reveal d1">Win in <span class="grad">fair</span> giveaways.</h1>
+        <p class="lead reveal d2">Compete for the monthly prize pool, join draws with your Kick account and verify every result yourself. No blind trust required.</p>
         <div class="cta reveal d3">
-          <a class="btn btn-primary btn-lg" href="/giveaways">Dołącz do giveawayów <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
-          <a class="btn btn-glass btn-lg" href="/leaderboard"><svg class="ic"><use href="/icons.svg#trophy"/></svg> Zobacz ranking</a>
+          <a class="btn btn-primary btn-lg" href="/giveaways">Join giveaways <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+          <a class="btn btn-glass btn-lg" href="/leaderboard"><svg class="ic"><use href="/icons.svg#trophy"/></svg> View leaderboard</a>
         </div>
         <div class="hero-meta reveal d3">
-          <div><b class="gold" id="pool" data-count-money>$0</b><span>pula nagród miesiąca</span></div>
-          <div><b id="hMembers" data-count>0</b><span>zarejestrowanych graczy</span></div>
-          <div><b id="hDrawn" data-count>0</b><span>zweryfikowanych losowań</span></div>
+          <div><b class="gold" id="pool" data-count-money>$0</b><span>monthly prize pool</span></div>
+          <div><b id="hMembers" data-count>0</b><span>registered players</span></div>
+          <div><b id="hDrawn" data-count>0</b><span>verified draws</span></div>
         </div>
       </div>
       <div class="stage reveal d2" id="stage">
-        <img class="layer wheel" style="--d:3" src="/img/roulette.svg" alt="Koło ruletki, karty, żetony i kości" width="520" height="520" fetchpriority="high">
+        <img class="layer wheel" style="--d:3" src="/img/roulette.svg" alt="Roulette wheel, cards, chips and dice" width="520" height="520" fetchpriority="high">
         <div class="layer fan" style="--d:12" aria-hidden="true"><img class="pc k1" src="/img/card-q.svg" alt=""><img class="pc k2" src="/img/card-k.svg" alt=""><img class="pc k3" src="/img/card-a.svg" alt=""></div>
         <img class="layer chip c1" style="--d:18" src="/img/chip-gold.svg" alt="" aria-hidden="true">
         <img class="layer chip c2" style="--d:26" src="/img/chip-red.svg" alt="" aria-hidden="true">
@@ -34,54 +34,54 @@
         <img class="layer chip c4" style="--d:22" src="/img/chip-cyan.svg" alt="" aria-hidden="true">
         <img class="layer dice" style="--d:30" src="/img/dice.svg" alt="" aria-hidden="true">
         <svg class="spark s1 ic" viewBox="0 0 24 24"><use href="/icons.svg#sparkle"/></svg><svg class="spark s2 ic" viewBox="0 0 24 24"><use href="/icons.svg#sparkle"/></svg><svg class="spark s3 ic" viewBox="0 0 24 24"><use href="/icons.svg#sparkle"/></svg><svg class="spark s4 ic" viewBox="0 0 24 24"><use href="/icons.svg#sparkle"/></svg>
-        <div class="float-card fc-a"><span class="ico"><svg class="ic"><use href="/icons.svg#crown"/></svg></span><div><small>Lider miesiąca</small><b id="fcLeader">…</b></div></div>
-        <div class="float-card fc-b"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><div><small>Ostatni zwycięzca</small><b id="fcWinner">…</b></div></div>
+        <div class="float-card fc-a"><span class="ico"><svg class="ic"><use href="/icons.svg#crown"/></svg></span><div><small>Monthly leader</small><b id="fcLeader">…</b></div></div>
+        <div class="float-card fc-b"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><div><small>Latest winner</small><b id="fcWinner">…</b></div></div>
       </div>
     </div>
   </section>
 
-  <div class="marquee" aria-label="Ostatni zwycięzcy"><div class="marquee-track" id="ticker"></div></div>
+  <div class="marquee" aria-label="Latest winners"><div class="marquee-track" id="ticker"></div></div>
 
   <div class="suits" aria-hidden="true"><svg class="ic"><use href="/icons.svg#spade"/></svg><svg class="ic r"><use href="/icons.svg#heart"/></svg><svg class="ic r"><use href="/icons.svg#diamond"/></svg><svg class="ic"><use href="/icons.svg#club"/></svg></div>
 
   <section class="section tight">
     <div class="container">
       <div class="stats">
-        <div class="glass stat reveal"><span class="ico"><svg class="ic"><use href="/icons.svg#users"/></svg></span><b data-count id="sMembers">0</b><span>Użytkowników z Kick</span></div>
-        <div class="glass stat reveal d1"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><b data-count id="sDrawn">0</b><span>Rozlosowanych giveawayów</span></div>
-        <div class="glass stat reveal d2"><span class="ico"><svg class="ic"><use href="/icons.svg#bolt"/></svg></span><b data-count id="sEntries">0</b><span>Zapisów do losowań</span></div>
-        <div class="glass stat reveal d3"><span class="ico"><svg class="ic"><use href="/icons.svg#shield"/></svg></span><b>100%</b><span>Losowań do weryfikacji</span></div>
+        <div class="glass stat reveal"><span class="ico"><svg class="ic"><use href="/icons.svg#users"/></svg></span><b data-count id="sMembers">0</b><span>Kick users</span></div>
+        <div class="glass stat reveal d1"><span class="ico"><svg class="ic"><use href="/icons.svg#gift"/></svg></span><b data-count id="sDrawn">0</b><span>Giveaways drawn</span></div>
+        <div class="glass stat reveal d2"><span class="ico"><svg class="ic"><use href="/icons.svg#bolt"/></svg></span><b data-count id="sEntries">0</b><span>Draw entries</span></div>
+        <div class="glass stat reveal d3"><span class="ico"><svg class="ic"><use href="/icons.svg#shield"/></svg></span><b>100%</b><span>Draws verifiable</span></div>
       </div>
     </div>
   </section>
 
   <section class="section">
     <div class="container">
-      <div class="sec-head reveal"><span class="eyebrow"><svg class="ic"><use href="/icons.svg#sparkle"/></svg> Wszystko w jednym miejscu</span><h2>Ranking, nagrody i partnerzy</h2><p>Zobacz, kto prowadzi, co możesz wygrać i skąd odebrać bonusy.</p></div>
+      <div class="sec-head reveal"><span class="eyebrow"><svg class="ic"><use href="/icons.svg#sparkle"/></svg> Everything in one place</span><h2>Leaderboard, prizes and partners</h2><p>See who is leading, what you can win and where to claim bonuses.</p></div>
       <div class="bento">
         <div class="glass b-card b-lb reveal">
-          <div class="b-title"><svg class="ic"><use href="/icons.svg#trophy"/></svg> Top 3 tego miesiąca</div>
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#trophy"/></svg> This month’s top 3</div>
           <h3>Leaderboard</h3>
           <div class="mini-lb" id="miniLb"><div class="skeleton" style="height:190px"></div></div>
-          <a class="link-arrow" href="/leaderboard">Pełny ranking <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+          <a class="link-arrow" href="/leaderboard">Full leaderboard <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
         </div>
         <div class="glass b-card b-ga reveal d1">
-          <div class="b-title"><svg class="ic"><use href="/icons.svg#gift"/></svg> Najbliższe losowanie</div>
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#gift"/></svg> Next draw</div>
           <div id="featGa"><div class="skeleton" style="height:230px"></div></div>
         </div>
         <div class="glass b-card b-pa reveal">
-          <div class="b-title"><svg class="ic"><use href="/icons.svg#link"/></svg> Partnerzy</div>
-          <h3>Bonusy powitalne i kody</h3>
-          <p>Zarejestruj się z naszego linku, użyj kodu i odbierz bonus.</p>
+          <div class="b-title"><svg class="ic"><use href="/icons.svg#link"/></svg> Partners</div>
+          <h3>Welcome bonuses and codes</h3>
+          <p>Sign up through our link, use the code and claim your bonus.</p>
           <div class="logo-row" id="miniCasinos"></div>
-          <a class="link-arrow" href="/partners">Zobacz partnerów <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+          <a class="link-arrow" href="/partners">View partners <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
         </div>
         <div class="glass b-card b-fp reveal d1">
           <div class="b-title"><svg class="ic"><use href="/icons.svg#shield"/></svg> Provably fair</div>
-          <h3>Sprawdź każde losowanie</h3>
-          <p>Hash ziarna publikujemy przed losowaniem. Po nim każdy może przeliczyć wynik we własnej przeglądarce.</p>
+          <h3>Verify every draw</h3>
+          <p>We publish the seed hash before the draw. Afterwards anyone can recompute the result in their own browser.</p>
           <div class="hash-demo" id="hashDemo">SHA-256(seed) = …</div>
-          <a class="link-arrow" href="/fair-play">Jak to działa <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
+          <a class="link-arrow" href="/fair-play">How it works <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
         </div>
       </div>
     </div>
@@ -89,11 +89,11 @@
 
   <section class="section">
     <div class="container">
-      <div class="sec-head reveal"><span class="eyebrow">Jak to działa</span><h2>Trzy kroki do wygranej</h2></div>
+      <div class="sec-head reveal"><span class="eyebrow">How it works</span><h2>Three steps to a win</h2></div>
       <div class="steps">
-        <div class="glass step reveal"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#kick"/></svg></span><h3>Zaloguj się przez Kick</h3><p>Jedno kliknięcie. Bez haseł i formularzy, a my widzimy tylko publiczny profil.</p></div>
-        <div class="glass step reveal d1"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#gift"/></svg></span><h3>Dołącz do giveawayu</h3><p>Jeden zapis na losowanie. Wygrana blokuje kolejne do końca miesiąca.</p></div>
-        <div class="glass step reveal d2"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#shield"/></svg></span><h3>Zweryfikuj wynik</h3><p>Po losowaniu ujawniamy ziarno. Przeglądarka sama potwierdzi zwycięzcę.</p></div>
+        <div class="glass step reveal"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#kick"/></svg></span><h3>Sign in with Kick</h3><p>One click. No passwords or forms, and we only see your public profile.</p></div>
+        <div class="glass step reveal d1"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#gift"/></svg></span><h3>Join a giveaway</h3><p>One entry per draw. A win locks further entries until the end of the month.</p></div>
+        <div class="glass step reveal d2"><span class="ico"><svg class="ic ic-lg"><use href="/icons.svg#shield"/></svg></span><h3>Verify the result</h3><p>After the draw we reveal the seed. Your browser confirms the winner on its own.</p></div>
       </div>
     </div>
   </section>
@@ -102,9 +102,9 @@
     <div class="container">
       <div class="cta-banner bulbs reveal">
         <div class="reels" id="reels" aria-hidden="true"><div class="reel"><div class="strip"><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div></div></div><div class="reel"><div class="strip"><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div></div></div><div class="reel"><div class="strip"><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div><div class="sym s-cherry"><svg class="ic"><use href="/icons.svg#cherry"/></svg></div><div class="sym s-bar"><svg class="ic"><use href="/icons.svg#bar"/></svg></div><div class="sym s-bell"><svg class="ic"><use href="/icons.svg#bell"/></svg></div><div class="sym s-gem"><svg class="ic"><use href="/icons.svg#gem"/></svg></div><div class="sym s-seven"><svg class="ic"><use href="/icons.svg#seven"/></svg></div><div class="sym s-crown"><svg class="ic"><use href="/icons.svg#crown"/></svg></div></div></div></div>
-        <h2>Gotowy, żeby <span class="neon">wygrać</span>?</h2>
-        <p>Zaloguj się kontem Kick i dołącz do trwających giveawayów. Zajmie to mniej niż minutę.</p>
-        <div class="cta"><a class="btn btn-primary btn-lg" href="/giveaways">Zobacz aktywne giveaway'e</a><a class="btn btn-glass btn-lg" href="/faq">Mam pytania</a></div>
+        <h2>Ready to <span class="neon">win</span>?</h2>
+        <p>Sign in with your Kick account and join the live giveaways. It takes less than a minute.</p>
+        <div class="cta"><a class="btn btn-primary btn-lg" href="/giveaways">See active giveaways</a><a class="btn btn-glass btn-lg" href="/faq">I have questions</a></div>
       </div>
     </div>
   </section>

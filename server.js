@@ -200,7 +200,7 @@ function currentUser(req) {
   const sid = parseCookies(req).sid; if (!sid) return null;
   return q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now()) || null;
 }
-function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Zaloguj się przez Kick', 'AUTH_REQUIRED'); return u; }
+function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Please sign in with Kick', 'AUTH_REQUIRED'); return u; }
 function requireAdmin(req) {
   const t = req.headers['x-admin-token'] || '';
   if (!t || !safeEq(t, ADMIN_TOKEN)) throw httpErr(401, 'Unauthorized');
@@ -219,7 +219,7 @@ function rateLimit(req, key, max, windowMs) {
   const k = `${key}:${ip}`, now = Date.now();
   const b = buckets.get(k) || { n: 0, t: now + windowMs };
   if (now > b.t) { b.n = 0; b.t = now + windowMs; }
-  if (++b.n > max) throw httpErr(429, 'Zbyt wiele żądań, spróbuj później');
+  if (++b.n > max) throw httpErr(429, 'Too many requests, please try again later');
   buckets.set(k, b);
 }
 setInterval(() => { const n = Date.now(); for (const [k, b] of buckets) if (n > b.t) buckets.delete(k); }, 60000).unref();
@@ -291,11 +291,11 @@ route('POST', /^\/api\/giveaways\/(\d+)\/join$/, (req, res, m) => {
   const mk = monthKey(Date.now());
   const result = tx(() => {
     const g = q1('SELECT * FROM giveaways WHERE id=?', id);
-    if (!g) throw httpErr(404, 'Nie znaleziono giveawayu');
-    if (g.status !== 'open' || g.ends_at <= Date.now()) throw httpErr(409, 'Zapisy zostały zamknięte', 'CLOSED');
+    if (!g) throw httpErr(404, 'Giveaway not found');
+    if (g.status !== 'open' || g.ends_at <= Date.now()) throw httpErr(409, 'Entries are closed', 'CLOSED');
     const won = wonThisMonth(me.id, mk);
-    if (won) throw httpErr(403, `Wygrałeś już w tym miesiącu (${won.title}). Kolejna szansa w następnym miesiącu.`, 'ALREADY_WON_THIS_MONTH');
-    if (q1('SELECT 1 x FROM entries WHERE giveaway_id=? AND user_id=?', id, me.id)) throw httpErr(409, 'Już bierzesz udział', 'ALREADY_JOINED');
+    if (won) throw httpErr(403, `You already won this month (${won.title}). You can enter again next month.`, 'ALREADY_WON_THIS_MONTH');
+    if (q1('SELECT 1 x FROM entries WHERE giveaway_id=? AND user_id=?', id, me.id)) throw httpErr(409, 'You have already entered', 'ALREADY_JOINED');
     run('INSERT INTO entries(giveaway_id,user_id,created_at) VALUES(?,?,?)', id, me.id, Date.now());
     return q1('SELECT COUNT(*) c FROM entries WHERE giveaway_id=?', id).c;
   });
@@ -305,7 +305,7 @@ route('POST', /^\/api\/giveaways\/(\d+)\/join$/, (req, res, m) => {
 route('GET', /^\/api\/eligibility$/, (req, res, m, url) => {
   rateLimit(req, 'elig', 40, 60000);
   const name = (url.searchParams.get('username') || '').trim().slice(0, 64);
-  if (!name) throw httpErr(400, 'Podaj nazwę użytkownika Kick');
+  if (!name) throw httpErr(400, 'Enter a Kick username');
   const mk = monthKey(Date.now());
   const u = q1('SELECT * FROM users WHERE lower(username)=lower(?)', name);
   const won = u ? wonThisMonth(u.id, mk) : null;
@@ -324,7 +324,7 @@ route('GET', /^\/api\/winners$/, (req, res) => {
 
 route('GET', /^\/api\/giveaways\/(\d+)\/proof$/, (req, res, m) => {
   const g = q1('SELECT * FROM giveaways WHERE id=?', Number(m[1]));
-  if (!g) throw httpErr(404, 'Nie znaleziono giveawayu');
+  if (!g) throw httpErr(404, 'Giveaway not found');
   const base = { id: g.id, title: g.title, prize: g.prize, status: g.status, seedHash: g.seed_hash, endsAt: g.ends_at };
   if (g.status === 'open') return sendJson(res, 200, base);
   const winner = g.winner_user_id ? q1('SELECT username, kick_id FROM users WHERE id=?', g.winner_user_id) : null;
@@ -337,7 +337,7 @@ route('GET', /^\/api\/giveaways\/(\d+)\/proof$/, (req, res, m) => {
 
 // ----- auth -----
 route('GET', /^\/auth\/kick\/login$/, (req, res) => {
-  if (!KICK_ON) throw httpErr(503, 'Kick OAuth nie jest skonfigurowany');
+  if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   rateLimit(req, 'login', 30, 60000);
   const state = rnd(24), verifier = rnd(48);
   run('DELETE FROM oauth_states WHERE created_at<?', Date.now() - 600000);
@@ -352,7 +352,7 @@ route('GET', /^\/auth\/kick\/login$/, (req, res) => {
 });
 
 route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
-  if (!KICK_ON) throw httpErr(503, 'Kick OAuth nie jest skonfigurowany');
+  if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   const code = url.searchParams.get('code'), state = url.searchParams.get('state');
   const st = state && q1('SELECT * FROM oauth_states WHERE state=?', state);
   if (!code || !st) return send(res, 302, '', { Location: '/?login=error' });
@@ -382,7 +382,7 @@ route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
 route('POST', /^\/auth\/dev-login$/, async (req, res) => {
   if (!DEV_LOGIN) throw httpErr(404, 'Not found');
   const { username } = await readJson(req);
-  if (!/^[A-Za-z0-9_]{2,25}$/.test(username || '')) throw httpErr(400, 'Nieprawidłowa nazwa');
+  if (!/^[A-Za-z0-9_]{2,25}$/.test(username || '')) throw httpErr(400, 'Invalid username');
   const user = upsertUser('dev-' + username.toLowerCase(), username, null);
   sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie('sid', newSession(user.id), SESSION_TTL / 1000) });
 });
@@ -405,8 +405,8 @@ route('POST', /^\/api\/admin\/giveaways$/, async (req, res) => {
   const title = String(b.title || '').trim().slice(0, 120), prize = String(b.prize || '').trim().slice(0, 120);
   const description = String(b.description || '').trim().slice(0, 500);
   const endsAt = Number(b.endsAt);
-  if (!title || !prize) throw httpErr(400, 'Tytuł i nagroda są wymagane');
-  if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 10000) throw httpErr(400, 'Data zakończenia musi być w przyszłości');
+  if (!title || !prize) throw httpErr(400, 'Title and prize are required');
+  if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 10000) throw httpErr(400, 'End date must be in the future');
   sendJson(res, 201, { id: createGiveaway({ title, prize, description, endsAt }) });
 });
 route('POST', /^\/api\/admin\/giveaways\/(\d+)\/draw$/, (req, res, m) => {
@@ -415,7 +415,7 @@ route('POST', /^\/api\/admin\/giveaways\/(\d+)\/draw$/, (req, res, m) => {
 route('POST', /^\/api\/admin\/giveaways\/(\d+)\/cancel$/, (req, res, m) => {
   requireAdmin(req);
   const r = run("UPDATE giveaways SET status='cancelled', seed_revealed=1, drawn_at=?, note='Cancelled by admin' WHERE id=? AND status='open'", Date.now(), Number(m[1]));
-  if (!r.changes) throw httpErr(409, 'Nie można anulować');
+  if (!r.changes) throw httpErr(409, 'Cannot cancel this giveaway');
   sendJson(res, 200, { ok: true });
 });
 route('PUT', /^\/api\/admin\/leaderboard$/, async (req, res) => {
@@ -455,10 +455,10 @@ function cleanCasino(b) {
   const name = String(b.name || '').trim().slice(0, 60);
   const url = String(b.url || '').trim().slice(0, 2000);
   let logo = String(b.logo || '').trim().slice(0, 500);
-  if (!name) throw httpErr(400, 'Nazwa jest wymagana');
-  try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw 0; } catch { throw httpErr(400, 'Reflink musi być poprawnym adresem http(s)'); }
+  if (!name) throw httpErr(400, 'Name is required');
+  try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw 0; } catch { throw httpErr(400, 'Referral link must be a valid http(s) URL'); }
   if (logo && !/^\/uploads\/[a-f0-9]{16,}\.(png|jpg|webp)$/.test(logo)) {
-    try { if (new URL(logo).protocol !== 'https:') throw 0; } catch { throw httpErr(400, 'Logo: wgraj plik albo podaj adres https'); }
+    try { if (new URL(logo).protocol !== 'https:') throw 0; } catch { throw httpErr(400, 'Logo: upload a file or provide an https URL'); }
   }
   return {
     name, url, logo, bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
@@ -513,7 +513,7 @@ route('PUT', /^\/api\/admin\/casinos\/(\d+)$/, async (req, res, m) => {
   const c = cleanCasino(await readJson(req));
   const r = run('UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=? WHERE id=?',
     c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Number(m[1]));
-  if (!r.changes) throw httpErr(404, 'Nie znaleziono');
+  if (!r.changes) throw httpErr(404, 'Not found');
   sendJson(res, 200, { ok: true });
 });
 route('DELETE', /^\/api\/admin\/casinos\/(\d+)$/, (req, res, m) => {
@@ -528,12 +528,12 @@ route('POST', /^\/api\/admin\/upload$/, async (req, res) => {
   requireAdmin(req);
   const b = await readJson(req, 3 * 1024 * 1024);
   const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64');
-  if (!buf.length || buf.length > 1.5 * 1024 * 1024) throw httpErr(400, 'Plik musi mieć do 1.5 MB');
+  if (!buf.length || buf.length > 1.5 * 1024 * 1024) throw httpErr(400, 'File must be up to 1.5 MB');
   let ext = null;
   if (buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) ext = 'png';
   else if (buf.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) ext = 'jpg';
   else if (buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP') ext = 'webp';
-  if (!ext) throw httpErr(400, 'Dozwolone formaty: PNG, JPG, WEBP');
+  if (!ext) throw httpErr(400, 'Allowed formats: PNG, JPG, WEBP');
   const name = `${crypto.randomBytes(12).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(__dirname, 'data', 'uploads', name), buf);
   sendJson(res, 201, { path: `/uploads/${name}` });
@@ -608,7 +608,7 @@ function serveStatic(req, res, pathname) {
   });
 }
 function renderPage404() {
-  return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Nie znaleziono strony.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Wróć na start</a></div></div></section></main>`);
+  return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Page not found.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Back to home</a></div></div></section></main>`);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -635,7 +635,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     const status = e.status || 500;
     if (status === 500) console.error(e);
-    if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Błąd serwera' : e.message, code: e.code });
+    if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Server error' : e.message, code: e.code });
   }
 });
 
@@ -651,17 +651,17 @@ setInterval(() => {
 function seedDemo() {
   if (q1('SELECT COUNT(*) c FROM giveaways').c || PROD) return;
   console.log('[seed] creating demo data');
-  const names = ['AceHunter', 'LunaBets', 'ViperX', 'NightOwl_PL', 'KrakenSlots', 'BigWinBen', 'SpinDoctor', 'Hexa', 'Fenix', 'Wolfie', 'CasinoKid', 'Rogue77'];
+  const names = ['AceHunter', 'LunaBets', 'ViperX', 'NightOwl', 'KrakenSlots', 'BigWinBen', 'SpinDoctor', 'Hexa', 'Fenix', 'Wolfie', 'CasinoKid', 'Rogue77'];
   const users = names.map((n, i) => upsertUser(`demo-${i}`, n, null));
-  const prizes = [['Weekly $500 Cash Drop', '$500'], ['Kick Sub Pack x25', '25 subów'], ['$250 Bonus Buy Giveaway', '$250']];
+  const prizes = [['Weekly $500 Cash Drop', '$500'], ['Kick Sub Pack x25', '25 subs'], ['$250 Bonus Buy Giveaway', '$250']];
   prizes.forEach(([title, prize], i) => {
-    const id = createGiveaway({ title, prize, description: 'Losowanie z weryfikacją provably fair.', endsAt: Date.now() + 3600000 });
+    const id = createGiveaway({ title, prize, description: 'Provably fair draw with public verification.', endsAt: Date.now() + 3600000 });
     users.slice(0, 8 + i).forEach((u) => run('INSERT OR IGNORE INTO entries(giveaway_id,user_id,created_at) VALUES(?,?,?)', id, u.id, Date.now()));
     drawGiveaway(id);
   });
-  createGiveaway({ title: '$1,000 Monthly Mega Giveaway', prize: '$1,000', description: 'Główna nagroda miesiąca. Jedna wygrana na użytkownika w miesiącu.', endsAt: Date.now() + 6 * 86400000 });
-  createGiveaway({ title: 'Weekend Slot Battle Prize', prize: '$300', description: 'Dołącz i wygraj bonus na weekend.', endsAt: Date.now() + 2 * 86400000 + 5 * 3600000 });
-  const lb = [['KrakenSlots', 482310], ['AceHunter', 391200], ['ViperX', 305880], ['LunaBets', 221540], ['NightOwl_PL', 184020], ['BigWinBen', 150900], ['SpinDoctor', 121330], ['Hexa', 98220], ['Fenix', 71400], ['Wolfie', 52150]];
+  createGiveaway({ title: '$1,000 Monthly Mega Giveaway', prize: '$1,000', description: 'Main prize of the month. One win per user per month.', endsAt: Date.now() + 6 * 86400000 });
+  createGiveaway({ title: 'Weekend Slot Battle Prize', prize: '$300', description: 'Join and win a weekend bonus.', endsAt: Date.now() + 2 * 86400000 + 5 * 3600000 });
+  const lb = [['KrakenSlots', 482310], ['AceHunter', 391200], ['ViperX', 305880], ['LunaBets', 221540], ['NightOwl', 184020], ['BigWinBen', 150900], ['SpinDoctor', 121330], ['Hexa', 98220], ['Fenix', 71400], ['Wolfie', 52150]];
   const prizeList = ['$3,000', '$1,800', '$1,000', '$600', '$400', '$300', '$200', '$150', '$100', '$50'];
   const mk = monthKey(Date.now());
   lb.forEach(([u, w], i) => run('INSERT INTO leaderboard(month_key,username,wagered,prize) VALUES(?,?,?,?)', mk, u, w, prizeList[i]));
@@ -669,9 +669,9 @@ function seedDemo() {
 }
 seedDemo();
 if (!PROD && !q1('SELECT COUNT(*) c FROM casinos').c) {
-  [['Royal Spin', '/img/demo-1.svg', '200% do $1,000 + 100 FS', 'ZEPHYR', 'Szybkie wypłaty i tysiące slotów.'],
-   ['Lucky Orbit', '/img/demo-2.svg', '$50 bonusu bez depozytu', 'ORBIT50', 'Kasyno krypto z natychmiastowymi wpłatami.'],
-   ['Nordic Vegas', '/img/demo-3.svg', '100 darmowych spinów', 'NORD100', 'Duży wybór gier live i turniejów.']]
+  [['Royal Spin', '/img/demo-1.svg', '200% up to $1,000 + 100 FS', 'ZEPHYR', 'Fast payouts and thousands of slots.'],
+   ['Lucky Orbit', '/img/demo-2.svg', '$50 no-deposit bonus', 'ORBIT50', 'Crypto casino with instant deposits.'],
+   ['Nordic Vegas', '/img/demo-3.svg', '100 free spins', 'NORD100', 'Big selection of live games and tournaments.']]
     .forEach(([n, l, b, c, d], i) => run('INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at) VALUES(?,?,?,?,?,?,?,1,?)',
       n, l, 'https://example.com/?ref=demo' + (i + 1), b, c, d, i, Date.now()));
 }

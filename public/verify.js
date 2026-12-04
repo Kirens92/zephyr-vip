@@ -14,7 +14,7 @@
     const box = document.getElementById('vbox');
     const id = Number(location.pathname.split('/').pop());
     if (!id) {
-      box.innerHTML = '<form class="glass pad input-row" id="f"><input type="number" min="1" id="n" placeholder="Numer giveawayu" required><button class="btn btn-primary">Weryfikuj</button></form>';
+      box.innerHTML = '<form class="glass pad input-row" id="f"><input type="number" min="1" id="n" placeholder="Giveaway number" required><button class="btn btn-primary">Verify</button></form>';
       document.getElementById('f').onsubmit = (e) => { e.preventDefault(); location.href = '/verify/' + Number(document.getElementById('n').value); };
       return;
     }
@@ -23,11 +23,11 @@
       if (!r.ok) throw new Error(p.error);
       document.getElementById('vTitle').textContent = `#${p.id} · ${p.title}`;
       if (p.status === 'open') {
-        box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Losowanie jeszcze się nie odbyło</h3><p class="panel-sub">Hash ziarna (SHA-256) jest już opublikowany. Po losowaniu ujawnimy ziarno, a Ty sprawdzisz, że pasuje do tego hasha.</p><div class="hash-demo">${esc(p.seedHash)}</div></div>`;
+        box.innerHTML = `<div class="glass pad"><h3 class="panel-title">This draw has not happened yet</h3><p class="panel-sub">The seed hash (SHA-256) is already published. After the draw we reveal the seed and you can check that it matches this hash.</p><div class="hash-demo">${esc(p.seedHash)}</div></div>`;
         return;
       }
       if (!p.winner) {
-        box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Giveaway anulowany</h3><p class="panel-sub">${esc(p.note || 'Brak zwycięzcy.')}</p></div>`;
+        box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Giveaway cancelled</h3><p class="panel-sub">${esc(p.note || 'No winner.')}</p></div>`;
         return;
       }
       const ids = p.entries.map((e) => e.k);
@@ -41,16 +41,16 @@
       const c4 = idx === p.index && ids[idx] === p.winner.kickId;
       const all = sorted && c1 && c2 && c3 && c4;
       box.innerHTML = `
-        <div class="verdict ${all ? 'pass' : 'fail'}"><h2>${all ? 'Losowanie zweryfikowane' : 'Weryfikacja nie powiodła się'}</h2>
-          <p>Zwycięzca: <b class="gold">${esc(p.winner.username)}</b> · Nagroda: <b>${esc(p.prize)}</b> · ${new Date(p.drawnAt).toLocaleString('pl-PL')}</p></div>
-        ${all ? `<div class="glass pad replay"><h3 class="panel-title">Odtwórz losowanie</h3><p class="panel-sub">Animacja pokazuje wynik, który właśnie zweryfikowałeś. Zwycięzca jest już wyliczony z ziarna.</p><div class="rwin" aria-hidden="true"><div class="rstrip" id="rstrip"></div></div><button class="btn btn-gold" id="replayBtn">Uruchom losowanie</button></div>` : ''}
-        ${check(c1, '1. Ziarno zgadza się z wcześniej opublikowanym hashem', `SHA-256(seed) = <code>${esc(p.seedHash)}</code><br>Seed: <code>${esc(p.serverSeed)}</code>`)}
-        ${check(sorted && c2, '2. Lista uczestników jest posortowana i niezmieniona', `${ids.length} kwalifikujących się uczestników. SHA-256(lista) = <code>${esc(eh)}</code>`)}
-        ${check(c3, '3. HMAC-SHA256 się zgadza', `HMAC(seed, "${p.id}:hash listy") = <code>${esc(h)}</code>`)}
-        ${check(c4, '4. Indeks zwycięzcy wskazuje właściwą osobę', `Liczba z HMAC mod ${ids.length} = <b>${idx}</b>, czyli ${esc(p.entries[idx]?.u)}`)}
-        <h3 class="panel-title" style="margin-top:14px">Uczestnicy (${p.entries.length})</h3>
+        <div class="verdict ${all ? 'pass' : 'fail'}"><h2>${all ? 'Draw verified' : 'Verification failed'}</h2>
+          <p>Winner: <b class="gold">${esc(p.winner.username)}</b> · Prize: <b>${esc(p.prize)}</b> · ${new Date(p.drawnAt).toLocaleString('en-US')}</p></div>
+        ${all ? `<div class="glass pad replay"><h3 class="panel-title">Replay the draw</h3><p class="panel-sub">The animation shows the result you just verified. The winner is already derived from the seed.</p><div class="rwin" aria-hidden="true"><div class="rstrip" id="rstrip"></div></div><button class="btn btn-gold" id="replayBtn">Run the draw</button></div>` : ''}
+        ${check(c1, '1. The seed matches the previously published hash', `SHA-256(seed) = <code>${esc(p.seedHash)}</code><br>Seed: <code>${esc(p.serverSeed)}</code>`)}
+        ${check(sorted && c2, '2. The entrant list is sorted and unchanged', `${ids.length} eligible entrants. SHA-256(list) = <code>${esc(eh)}</code>`)}
+        ${check(c3, '3. HMAC-SHA256 matches', `HMAC(seed, "${p.id}:list hash") = <code>${esc(h)}</code>`)}
+        ${check(c4, '4. The winner index points to the right person', `HMAC value mod ${ids.length} = <b>${idx}</b>, which is ${esc(p.entries[idx]?.u)}`)}
+        <h3 class="panel-title" style="margin-top:14px">Entrants (${p.entries.length})</h3>
         <div class="plist">${p.entries.map((e, i) => `<span class="${i === idx ? 'w' : ''}">${esc(e.u)}</span>`).join('')}</div>
-        <p class="mono" style="text-align:center">winner = entries[ BigInt(HMAC_SHA256(seed, giveawayId + ":" + SHA256(ids.join(",")))) mod N ]. Osoby, które wygrały wcześniej w tym samym miesiącu (${esc(p.month)}), są pomijane przed losowaniem.</p>`;
+        <p class="mono" style="text-align:center">winner = entries[ BigInt(HMAC_SHA256(seed, giveawayId + ":" + SHA256(ids.join(",")))) mod N ]. Anyone who already won in the same month (${esc(p.month)}) is excluded before the draw.</p>`;
       if (all) {
         const strip = document.getElementById('rstrip'), btn = document.getElementById('replayBtn');
         const names = p.entries.map((e) => e.u), WIN = 54, ROW = 64, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,12 +63,12 @@
           btn.disabled = true; strip.style.transition = 'none'; strip.style.transform = 'translateY(0)'; void strip.offsetHeight;
           strip.style.transition = reduce ? 'none' : 'transform 6s cubic-bezier(.08,.62,.14,1)';
           strip.style.transform = `translateY(${-(WIN - 1) * ROW}px)`;
-          setTimeout(() => { btn.disabled = false; btn.textContent = 'Odtwórz ponownie'; const r = strip.getBoundingClientRect(); window.ZV?.confetti(r.left + r.width / 2, r.top + r.height / 2, 160); }, reduce ? 50 : 6200);
+          setTimeout(() => { btn.disabled = false; btn.textContent = 'Replay'; const r = strip.getBoundingClientRect(); window.ZV?.confetti(r.left + r.width / 2, r.top + r.height / 2, 160); }, reduce ? 50 : 6200);
         };
         setTimeout(() => window.ZV?.confetti(innerWidth / 2, innerHeight * .3, 120), 500);
       }
     } catch (e) {
-      box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Nie znaleziono</h3><p class="panel-sub">${esc(e.message)}</p></div>`;
+      box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Not found</h3><p class="panel-sub">${esc(e.message)}</p></div>`;
     }
   })();
 })();
