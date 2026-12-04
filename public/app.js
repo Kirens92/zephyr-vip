@@ -87,7 +87,7 @@
   async function loadLeaderboard() {
     const d = await api('/api/leaderboard');
     S.monthEnd = d.endsAt;
-    $$('#pool').forEach((el) => countTo(el, d.prizePool, true));
+    $$('#pool').forEach((el) => odometer(el, d.prizePool));
     const ml = $('#monthLabel'); if (ml) ml.textContent = d.month;
     const e = d.entries;
     if ($('#fcLeader')) $('#fcLeader').textContent = e[0] ? `${e[0].username} · ${money(e[0].wagered)}` : 'Wkrótce';
@@ -97,7 +97,7 @@
     if ($('#lb')) {
       if (!e.length) { $('#lb').innerHTML = '<div class="empty">Ranking tego miesiąca jest jeszcze pusty.</div>'; }
       else {
-        const pod = (x, i) => !x ? '<div></div>' : `<div class="pod p${i + 1} reveal">${icon('crown', 'crown')}<span class="medal">${i + 1}</span>${avatar(x.username)}<h3>${esc(x.username)}</h3><div class="wag">${money(x.wagered)} obrotu</div><span class="prize">${esc(x.prize || '–')}</span></div>`;
+        const pod = (x, i) => !x ? '<div></div>' : `<div class="pod p${i + 1}${i === 0 ? ' foil' : ''} reveal">${icon('crown', 'crown')}<span class="medal">${i + 1}</span>${avatar(x.username)}<h3>${esc(x.username)}</h3><div class="wag">${money(x.wagered)} obrotu</div><span class="prize">${esc(x.prize || '–')}</span></div>`;
         const rest = e.slice(3);
         $('#lb').innerHTML = `<div class="podium">${pod(e[1], 1)}${pod(e[0], 0)}${pod(e[2], 2)}</div>` + (rest.length ? `<div class="table reveal"><div class="row head"><span>#</span><span>Gracz</span><span>Obrót</span><span style="text-align:right">Nagroda</span></div>${rest.map((x, i) => `<div class="row"><span class="rk">${i + 4}</span><span class="nm">${avatar(x.username)}${esc(x.username)}</span><span class="wg">${money(x.wagered)}</span><span class="pz">${esc(x.prize || '–')}</span></div>`).join('')}</div>` : '');
       }
@@ -116,7 +116,7 @@
     else action = `<button class="btn btn-primary btn-block" data-join="${g.id}">Dołącz do giveawayu</button>`;
     const winner = g.winner ? `<div class="winner-line">${avatar(g.winner.username, g.winner.avatar)}<div><small>Zwycięzca</small><b>${esc(g.winner.username)}</b></div></div>` : '';
     return `<article class="ga glass hover reveal">
-      <div class="art">${icon('gift', 'bg-ic')}<span class="tag ${open ? '' : 'closed'}"><i class="dot"></i>${open ? 'Na żywo' : 'Zakończony'}</span><b>${esc(g.prize)}</b></div>
+      <div class="art"><img class="art-chip a" src="/img/chip-${CHIPS[g.id % 4]}.svg" alt=""><img class="art-chip b" src="/img/chip-${CHIPS[(g.id + 2) % 4]}.svg" alt=""><span class="tag ${open ? '' : 'closed'}"><i class="dot"></i>${open ? 'Na żywo' : 'Zakończony'}</span><b class="neon">${esc(g.prize)}</b></div><i class="notch l"></i><i class="notch r"></i>
       <div class="body"><h3>${esc(g.title)}</h3>${g.description ? `<p>${esc(g.description)}</p>` : ''}
         ${open ? `<div class="cd-mini" data-end="${g.endsAt}"></div>` : winner}
         <div class="meta"><span>Uczestnicy: <b>${g.entries}</b></span><span>#${g.id}</span></div>
@@ -146,13 +146,13 @@
       f.innerHTML = g ? `<div class="feat-prize gold">${esc(g.prize)}</div><h3>${esc(g.title)}</h3><div class="cd-mini" data-end="${g.endsAt}" style="margin:16px 0 20px"></div>
         <a class="btn btn-primary btn-block" href="/giveaways">Dołącz teraz</a>` : `<h3>Brak aktywnych</h3><p>Nowy giveaway pojawi się wkrótce.</p><a class="link-arrow" href="/giveaways">Zobacz zakończone ${icon('arrow')}</a>`;
       const h = $('#hashDemo'), any = d.open[0] || d.past[0];
-      if (h && any) h.textContent = `SHA-256(seed #${any.id}) = ${any.seedHash}`;
+      if (h && any) scramble(h, `SHA-256(seed #${any.id}) = ${any.seedHash}`);
     }
     observe(); tick();
   }
   async function join(btn) {
     btn.disabled = true;
-    try { await api(`/api/giveaways/${btn.dataset.join}/join`, { method: 'POST', body: '{}' }); toast('Jesteś zapisany! Powodzenia'); await loadGiveaways(); }
+    try { await api(`/api/giveaways/${btn.dataset.join}/join`, { method: 'POST', body: '{}' }); { const r = btn.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 140); toast('Jesteś zapisany! Powodzenia'); } await loadGiveaways(); }
     catch (e) { toast(e.message, 'err'); btn.disabled = false; if (e.code === 'ALREADY_WON_THIS_MONTH' || e.code === 'CLOSED') loadGiveaways(); }
   }
   async function loadGiveaways() {
@@ -222,6 +222,109 @@
   });
   $('#verForm')?.addEventListener('submit', (e) => { e.preventDefault(); location.href = '/verify/' + Number($('#verId').value); });
 
+
+  /* ---------- casino effects ---------- */
+  const CHIPS = ['gold', 'red', 'violet', 'cyan'];
+
+  /* rolling-digit jackpot counter */
+  function odometer(el, value) {
+    const str = '$' + Number(value).toLocaleString('en-US');
+    el.classList.add('odo'); el.setAttribute('aria-label', str);
+    el.innerHTML = [...str].map((ch, i) => /\d/.test(ch)
+      ? `<span class="od" aria-hidden="true" style="--i:${i}"><span class="col" data-d="${ch}">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<span>${n}</span>`).join('')}</span></span>`
+      : `<span class="oc" aria-hidden="true">${ch}</span>`).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => $$('.col', el).forEach((c) => c.style.setProperty('--d', c.dataset.d))));
+  }
+
+  /* hash "decrypt" effect */
+  function scramble(el, text) {
+    if (reduceMotion) { el.textContent = text; return; }
+    const hexes = '0123456789abcdef'; let frame = 0; const total = 36;
+    const run = () => {
+      const keep = Math.floor((frame / total) * text.length);
+      el.textContent = text.slice(0, keep) + [...text.slice(keep)].map((c) => (/[0-9a-f]/i.test(c) ? hexes[(Math.random() * 16) | 0] : c)).join('');
+      if (frame++ < total) setTimeout(run, 32); else el.textContent = text;
+    };
+    run();
+  }
+
+  /* floating gold dust */
+  function initParticles() {
+    if (reduceMotion) return;
+    const c = document.createElement('canvas'); c.id = 'fx'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
+    const ctx = c.getContext('2d'); let W = 0, H = 0; const dpr = Math.min(devicePixelRatio || 1, 2);
+    const cols = ['255,216,107', '255,216,107', '167,139,250', '34,211,238'];
+    const N = innerWidth < 700 ? 26 : 56;
+    const mk = (init) => ({ x: Math.random() * W, y: init ? Math.random() * H : H + 10, r: (Math.random() * 1.8 + .5) * dpr, vy: -(Math.random() * .35 + .12) * dpr, vx: (Math.random() - .5) * .15 * dpr, t: Math.random() * 6.28, col: cols[(Math.random() * cols.length) | 0] });
+    let P = [];
+    const resize = () => { W = c.width = innerWidth * dpr; H = c.height = innerHeight * dpr; if (!P.length) P = Array.from({ length: N }, () => mk(true)); };
+    resize(); addEventListener('resize', resize);
+    (function loop() {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, W, H);
+        for (const p of P) {
+          p.t += .02; p.x += p.vx + Math.sin(p.t) * .15 * dpr; p.y += p.vy;
+          if (p.y < -10) Object.assign(p, mk(false));
+          const a = .25 + Math.sin(p.t * 2) * .2;
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+          g.addColorStop(0, `rgba(${p.col},${a + .35})`); g.addColorStop(1, `rgba(${p.col},0)`);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, 6.283); ctx.fill();
+        }
+      }
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  /* confetti burst */
+  let cf;
+  function confetti(x = innerWidth / 2, y = innerHeight * .35, count = 140) {
+    if (reduceMotion) return;
+    if (!cf) { cf = document.createElement('canvas'); cf.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:300;pointer-events:none'; cf.setAttribute('aria-hidden', 'true'); document.body.append(cf); }
+    const ctx = cf.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2); cf.width = innerWidth * dpr; cf.height = innerHeight * dpr;
+    const colors = ['#fde68a', '#fbbf24', '#f472b6', '#8b5cf6', '#22d3ee', '#ff3b5c', '#ffffff'];
+    const P = Array.from({ length: count }, () => { const a = Math.random() * Math.PI * 2, v = Math.random() * 11 + 4; return { x: x * dpr, y: y * dpr, vx: Math.cos(a) * v * dpr, vy: (Math.sin(a) * v - 5) * dpr, w: (Math.random() * 7 + 4) * dpr, h: (Math.random() * 4 + 3) * dpr, r: Math.random() * 6.28, vr: (Math.random() - .5) * .4, c: colors[(Math.random() * colors.length) | 0], life: 1 }; });
+    (function frame() {
+      ctx.clearRect(0, 0, cf.width, cf.height); let alive = 0;
+      for (const p of P) {
+        p.vy += .32 * dpr; p.vx *= .992; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life -= .006;
+        if (p.life > 0 && p.y < cf.height + 20) { alive++; ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 2); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); }
+      }
+      if (alive) requestAnimationFrame(frame); else ctx.clearRect(0, 0, cf.width, cf.height);
+    })();
+  }
+
+  /* hero parallax */
+  const stage = $('#stage');
+  if (stage && !reduceMotion) {
+    addEventListener('pointermove', (e) => {
+      stage.style.setProperty('--px', ((e.clientX / innerWidth - .5) * 2).toFixed(3));
+      stage.style.setProperty('--py', ((e.clientY / innerHeight - .5) * 2).toFixed(3));
+    }, { passive: true });
+  }
+
+  /* cursor sheen on cards */
+  document.addEventListener('pointermove', (e) => {
+    const card = e.target.closest?.('.glass.hover'); if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px'); card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }, { passive: true });
+
+  /* slot reels: spin, settle on 7-7-7, repeat */
+  const reels = $('#reels');
+  if (reels) {
+    const strips = $$('.strip', reels), H = () => reels.querySelector('.sym').offsetHeight;
+    const settle = (first) => {
+      const h = H();
+      strips.forEach((st, i) => { st.style.transition = 'none'; st.style.transform = `translateY(${-4 * h}px)`; void st.offsetHeight; st.style.transition = `transform ${2.2 + i * .7}s cubic-bezier(.12,.8,.2,1)`; st.style.transform = `translateY(${-22 * h}px)`; });
+      setTimeout(() => { reels.classList.remove('win'); void reels.offsetWidth; reels.classList.add('win'); if (!first) { const r = reels.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 90); } }, 2.2 * 1000 + 1400 + 400);
+    };
+    strips.forEach((st) => (st.style.transform = `translateY(${-22 * H()}px)`));
+    if ('IntersectionObserver' in window) {
+      let timer; new IntersectionObserver(([en]) => { clearInterval(timer); if (en.isIntersecting) { settle(true); timer = setInterval(() => settle(false), 9000); } }, { threshold: .6 }).observe(reels);
+    }
+  }
+  initParticles();
+
   /* ---------- init ---------- */
   const burger = $('#burger'), menu = $('#menu');
   burger?.addEventListener('click', () => { const o = menu.classList.toggle('open'); burger.setAttribute('aria-expanded', o); burger.innerHTML = icon(o ? 'close' : 'menu'); });
@@ -249,5 +352,5 @@
     } catch (e) { toast(e.message, 'err'); }
   })();
 
-  window.ZV = { esc, api, icon, avatar, toast };
+  window.ZV = { esc, api, icon, avatar, toast, confetti };
 })();

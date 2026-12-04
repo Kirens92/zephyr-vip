@@ -43,6 +43,7 @@
       box.innerHTML = `
         <div class="verdict ${all ? 'pass' : 'fail'}"><h2>${all ? 'Losowanie zweryfikowane' : 'Weryfikacja nie powiodła się'}</h2>
           <p>Zwycięzca: <b class="gold">${esc(p.winner.username)}</b> · Nagroda: <b>${esc(p.prize)}</b> · ${new Date(p.drawnAt).toLocaleString('pl-PL')}</p></div>
+        ${all ? `<div class="glass pad replay"><h3 class="panel-title">Odtwórz losowanie</h3><p class="panel-sub">Animacja pokazuje wynik, który właśnie zweryfikowałeś. Zwycięzca jest już wyliczony z ziarna.</p><div class="rwin" aria-hidden="true"><div class="rstrip" id="rstrip"></div></div><button class="btn btn-gold" id="replayBtn">Uruchom losowanie</button></div>` : ''}
         ${check(c1, '1. Ziarno zgadza się z wcześniej opublikowanym hashem', `SHA-256(seed) = <code>${esc(p.seedHash)}</code><br>Seed: <code>${esc(p.serverSeed)}</code>`)}
         ${check(sorted && c2, '2. Lista uczestników jest posortowana i niezmieniona', `${ids.length} kwalifikujących się uczestników. SHA-256(lista) = <code>${esc(eh)}</code>`)}
         ${check(c3, '3. HMAC-SHA256 się zgadza', `HMAC(seed, "${p.id}:hash listy") = <code>${esc(h)}</code>`)}
@@ -50,6 +51,22 @@
         <h3 class="panel-title" style="margin-top:14px">Uczestnicy (${p.entries.length})</h3>
         <div class="plist">${p.entries.map((e, i) => `<span class="${i === idx ? 'w' : ''}">${esc(e.u)}</span>`).join('')}</div>
         <p class="mono" style="text-align:center">winner = entries[ BigInt(HMAC_SHA256(seed, giveawayId + ":" + SHA256(ids.join(",")))) mod N ]. Osoby, które wygrały wcześniej w tym samym miesiącu (${esc(p.month)}), są pomijane przed losowaniem.</p>`;
+      if (all) {
+        const strip = document.getElementById('rstrip'), btn = document.getElementById('replayBtn');
+        const names = p.entries.map((e) => e.u), WIN = 54, ROW = 64, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const seq = Array.from({ length: 60 }, (_, i) => (i === WIN ? p.entries[idx].u : names[Math.floor(Math.random() * names.length)]));
+        if (names.length > 1) for (const i of [WIN - 1, WIN + 1]) while (seq[i] === seq[WIN]) seq[i] = names[Math.floor(Math.random() * names.length)];
+        strip.innerHTML = seq.map((n, i) => `<div class="ritem${i === WIN ? ' win' : ''}">${esc(n)}</div>`).join('');
+        const rest = () => { strip.style.transition = 'none'; strip.style.transform = `translateY(${-(WIN - 1) * ROW}px)`; strip.querySelector('.win').style.opacity = 1; };
+        rest();
+        btn.onclick = () => {
+          btn.disabled = true; strip.style.transition = 'none'; strip.style.transform = 'translateY(0)'; void strip.offsetHeight;
+          strip.style.transition = reduce ? 'none' : 'transform 6s cubic-bezier(.08,.62,.14,1)';
+          strip.style.transform = `translateY(${-(WIN - 1) * ROW}px)`;
+          setTimeout(() => { btn.disabled = false; btn.textContent = 'Odtwórz ponownie'; const r = strip.getBoundingClientRect(); window.ZV?.confetti(r.left + r.width / 2, r.top + r.height / 2, 160); }, reduce ? 50 : 6200);
+        };
+        setTimeout(() => window.ZV?.confetti(innerWidth / 2, innerHeight * .3, 120), 500);
+      }
     } catch (e) {
       box.innerHTML = `<div class="glass pad"><h3 class="panel-title">Nie znaleziono</h3><p class="panel-sub">${esc(e.message)}</p></div>`;
     }
