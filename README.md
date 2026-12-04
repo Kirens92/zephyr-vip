@@ -19,6 +19,19 @@ node --no-warnings server.js     # wymaga Node >= 22.5, brak zależności npm
 3. Wpisz `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, silny `ADMIN_TOKEN`, `BASE_URL` (https) i `NODE_ENV=production`.
 4. Uruchom za reverse proxy z HTTPS (Caddy/Nginx). Baza SQLite leży w `data/` (rób backupy).
 
+## Wdrożenie w Coolify
+
+1. **Projekt → New Resource → Public/Private Repository** (dla prywatnego repo dodaj GitHub App albo Deploy Key), wybierz `Kirens92/zephyr-vip`, gałąź `main`.
+2. **Build Pack: Dockerfile**. **Ports Exposes: `3000`**.
+3. **Domains:** wpisz `https://twoja-domena.vip` (Coolify wystawi certyfikat Let's Encrypt).
+4. **Environment Variables** (Runtime):
+   `NODE_ENV=production`, `BASE_URL=https://twoja-domena.vip`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `ADMIN_TOKEN` (np. `openssl rand -hex 32`), opcjonalnie `BRAND_NAME`, `KICK_CHANNEL`, `SITE_TIMEZONE`.
+5. **Persistent Storage:** dodaj Volume Mount z docelową ścieżką `/app/data` (baza SQLite i wgrane logo). Bez tego dane znikną przy każdym deployu.
+6. **Deploy.** Po starcie wejdź na `/admin` i zaloguj się tokenem.
+7. W panelu Kick (dev.kick.com) ustaw Redirect URI: `https://twoja-domena.vip/auth/kick/callback`.
+
+Aplikacja ma działać jako **jedna replika** (SQLite, limity żądań w pamięci).
+
 ## Zasady
 
 - Zapis: tylko zalogowany użytkownik Kick, jeden raz na giveaway.
