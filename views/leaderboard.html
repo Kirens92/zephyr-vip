@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <!--#include head-->
 <title>Leaderboard | {{BRAND}}</title>
-<meta name="description" content="Miesięczny ranking graczy i pula nagród. Ranking resetuje się pierwszego dnia miesiąca.">
+<meta name="description" content="Monthly player ranking and prize pool. The leaderboard resets on the first day of every month.">
 </head>
 <body data-page="leaderboard">
 <!--#include header-->
@@ -12,18 +12,18 @@
     <div class="beams" aria-hidden="true"><i></i><i></i></div>
     <div class="container">
       <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#trophy"/></svg></div>
-      <h1 class="reveal d1">Leaderboard <span class="grad" id="monthLabel">miesiąca</span></h1>
-      <p class="reveal d2">Ranking resetuje się pierwszego dnia każdego miesiąca o północy czasu polskiego. Najlepsi gracze dzielą pulę nagród.</p>
+      <h1 class="reveal d1">Monthly <span class="grad">Leaderboard</span> <span id="monthLabel" class="neon-v"></span></h1>
+      <p class="reveal d2">The leaderboard resets on the first day of every month at midnight (<span data-tz>site time</span>). The top players share the prize pool.</p>
     </div>
   </section>
   <section class="section tight">
     <div class="container">
       <div class="glass pool-card foil reveal">
-        <div><small>Pula nagród</small><div class="pool gold" id="pool" data-count-money>$0</div></div>
-        <div><small>Koniec rankingu za</small><div class="countdown" id="monthCd"></div></div>
+        <div><small>Prize pool</small><div class="pool gold" id="pool" data-count-money>$0</div></div>
+        <div><small>Leaderboard ends in</small><div class="countdown" id="monthCd"></div></div>
       </div>
       <div id="lb"><div class="skeleton"></div></div>
-      <p class="disclaimer">Dane rankingu są aktualizowane ręcznie na podstawie raportów partnera. Nagrody wypłacane po zakończeniu miesiąca. Szczegóły w regulaminie.</p>
+      <p class="disclaimer">Leaderboard data is updated manually from partner reports. Prizes are paid after the month ends. See the terms for details.</p>
     </div>
   </section>
 </main>
