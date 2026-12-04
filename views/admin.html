@@ -22,15 +22,16 @@
   <div id="app" hidden>
     <div class="atabs" id="atabs">
       <button class="on" data-t="stats">Statistics</button>
-      <button data-t="casinos">Casinos and referral links</button>
-      <button data-t="giveaways">Giveaways</button>
+      <button data-t="channel">Channel &amp; points</button>
+      <button data-t="casinos">Casinos &amp; sync</button>
       <button data-t="leaderboard">Leaderboard</button>
+      <button data-t="giveaways">Giveaways</button>
     </div>
 
     <!-- STATS -->
     <div data-pane="stats">
       <div class="input-row" style="max-width:260px;margin-bottom:18px">
-        <select id="range" class="btn btn-ghost" style="background:var(--card);color:var(--text);width:100%">
+        <select id="range">
           <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
         </select>
       </div>
@@ -46,6 +47,42 @@
         <div class="panel"><h3>Top pages</h3><div class="rank" id="topPages"></div></div>
       </div>
       <p class="mono" style="margin-top:16px">Statistics are cookieless: we do not store IP addresses, only a daily salted hash. Bots are ignored. “Unique” is the sum of unique visitors from each day.</p>
+    </div>
+
+    <!-- CHANNEL & POINTS -->
+    <div data-pane="channel" hidden>
+      <div class="panel" id="chStatus"></div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel">
+          <h3>Followers</h3>
+          <p>Filled live from Kick follow events. Kick has no way to look up existing followers, so paste the usernames of people who followed before you connected the channel.</p>
+          <form class="form" id="folImport">
+            <label>Import existing followers (usernames separated by new lines, commas or spaces)<textarea id="folText" placeholder="viewer1&#10;viewer2"></textarea></label>
+            <button class="btn btn-primary">Import followers</button>
+          </form>
+          <div class="input-row" style="margin-top:18px"><input type="text" id="folSearch" placeholder="Search followers"></div>
+          <div class="alist" id="folList"></div>
+        </div>
+        <div class="panel">
+          <h3>Points</h3>
+          <p>Points are tracked by this site from live events. Kick does not expose viewers' own channel points through its API.</p>
+          <form class="form2" id="rulesForm"></form>
+          <h3 style="margin-top:22px">Adjust a balance</h3>
+          <form class="form2" id="adjForm">
+            <label>Username<input type="text" id="adjName" maxlength="40" required></label>
+            <label>Amount (use a minus to remove)<input type="number" id="adjDelta" required></label>
+            <div class="full"><button class="btn btn-primary">Apply</button></div>
+          </form>
+          <h3 style="margin-top:22px">Import balances</h3>
+          <form class="form" id="ptsImport">
+            <label>CSV: one “username, points” per line (e.g. exported from your chat bot)<textarea id="ptsCsv" placeholder="viewer1, 1200&#10;viewer2, 540"></textarea></label>
+            <label>Mode<select id="ptsMode"><option value="set">Set balances to these values</option><option value="add">Add these values to current balances</option></select></label>
+            <button class="btn btn-primary">Import points</button>
+          </form>
+          <div class="input-row" style="margin-top:18px"><input type="text" id="ptsSearch" placeholder="Search players"></div>
+          <div class="alist" id="ptsList"></div>
+        </div>
+      </div>
     </div>
 
     <!-- CASINOS -->
@@ -66,6 +103,76 @@
         </form>
       </div>
       <div class="panel" style="margin-top:22px"><h3>Your casinos</h3><div class="alist" id="cList"></div></div>
+
+      <div class="panel" id="syncPanel" style="margin-top:22px" hidden>
+        <h3 id="syncTitle">Wager sync</h3>
+        <p>Every casino has its own affiliate API, so the connection is configurable: where to fetch, how to authenticate, and where the username and wager sit in the JSON. Use <b>Test</b> first, it shows what would be imported without saving.</p>
+        <form class="form2" id="syncForm">
+          <label>Source<select id="sType"><option value="manual">Manual (CSV paste)</option><option value="json">JSON API (automatic)</option></select></label>
+          <label>Refresh every (minutes, 5-1440)<input type="number" id="sInt" min="5" max="1440" value="30"></label>
+          <label class="full">API URL (placeholders: {month_start} {month_end} {start_ms} {end_ms} {start_s} {end_s} {start_iso} {end_iso} {year} {month})<input type="text" id="sUrl" maxlength="2000" placeholder="https://api.casino.com/affiliate/leaderboard?from={month_start}&amp;to={month_end}"></label>
+          <label class="full">Headers as JSON (API key, stored encrypted and never shown again)<textarea id="sHeaders" style="min-height:70px" placeholder='{"Authorization": "Bearer YOUR_API_KEY"}'></textarea></label>
+          <div class="full mono" id="sHeadersNote"></div>
+          <label>Path to the list in the response (empty = the response itself)<input type="text" id="sList" placeholder="data.leaderboard"></label>
+          <label>Username field<input type="text" id="sUser" value="username"></label>
+          <label>Wager field<input type="text" id="sWager" value="wagered"></label>
+          <label>Multiply wager by (e.g. 0.01 if the API returns cents)<input type="number" id="sMult" step="any" value="1"></label>
+          <label class="check-row"><input type="checkbox" id="sEnabled"> Sync automatically</label>
+          <label class="check-row"><input type="checkbox" id="sClear"> Remove saved headers</label>
+          <div class="full" style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost" id="sTest">Test (no save)</button>
+            <button class="btn btn-primary" id="sSave">Save</button>
+            <button type="button" class="btn btn-ghost" id="sRun">Sync now</button>
+            <button type="button" class="btn btn-ghost" id="sClose">Close</button>
+          </div>
+        </form>
+        <div class="result-box" id="sResult" hidden></div>
+        <h3 style="margin-top:26px">Paste CSV</h3>
+        <form class="form" id="csvForm">
+          <label>One “username, wagered” per line<textarea id="csvText" placeholder="username, wagered&#10;PlayerOne, 12500.50"></textarea></label>
+          <div class="form2"><label>Month (YYYY-MM)<input type="text" id="csvMonth" pattern="\d{4}-\d{2}" placeholder="current month"></label>
+          <label>Mode<select id="csvMode"><option value="replace">Replace this casino's data for the month</option><option value="merge">Add to existing data</option></select></label></div>
+          <button class="btn btn-primary">Import CSV</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div data-pane="leaderboard" hidden>
+      <div class="admin-grid">
+        <div class="panel">
+          <h3>Prizes</h3><p>Prize by rank for the combined leaderboard. One prize per line, first line is rank 1.</p>
+          <form class="form" id="lbForm">
+            <label>Prize pool (USD)<input type="number" id="lbPool" min="0" value="10000"></label>
+            <label>Prizes by rank<textarea id="lbPrizes" placeholder="$3,000&#10;$1,800&#10;$1,000"></textarea></label>
+            <label class="check-row"><input type="checkbox" id="lbAuto"> Approve casino account links automatically (not recommended)</label>
+            <button class="btn btn-primary">Save</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Import wagers without an API</h3><p>For casinos without an affiliate API, or to correct data. Choose “Manual” for a standalone list that belongs to no casino.</p>
+          <form class="form" id="manForm">
+            <label>Casino<select id="manCasino"></select></label>
+            <label>Month (YYYY-MM)<input type="text" id="manMonth" pattern="\d{4}-\d{2}" placeholder="current month"></label>
+            <label>Mode<select id="manMode"><option value="replace">Replace data for the month</option><option value="merge">Add to existing data</option></select></label>
+            <label>One “username, wagered” per line<textarea id="manCsv" placeholder="PlayerOne, 12500.50"></textarea></label>
+            <button class="btn btn-primary">Import</button>
+          </form>
+        </div>
+      </div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel">
+          <h3>Archive</h3><p>Finished months are archived automatically on the 1st. Archive again after correcting data.</p>
+          <div class="input-row"><select id="snapMonth"></select><button class="btn btn-primary" id="snapBtn">Archive month</button></div>
+          <div class="alist" id="snapList"></div>
+          <h3 style="margin-top:22px">Export CSV</h3>
+          <div class="input-row"><input type="text" id="expMonth" pattern="\d{4}-\d{2}" placeholder="YYYY-MM (empty = current)"><select id="expCasino"></select><button class="btn btn-ghost" id="expBtn">Download</button></div>
+        </div>
+        <div class="panel">
+          <h3>Linked casino accounts</h3><p>Viewers link their casino username to their Kick account. Approve only accounts you trust: an approved link replaces the casino name on the leaderboard and counts for wager requirements.</p>
+          <div class="alist" id="linkList"></div>
+        </div>
+      </div>
     </div>
 
     <!-- GIVEAWAYS -->
@@ -78,22 +185,14 @@
             <label>Prize (e.g. $500)<input type="text" id="gPrize" maxlength="120" required></label>
             <label>Description<input type="text" id="gDesc" maxlength="500"></label>
             <label>Entries close (local time; the draw runs automatically)<input type="datetime-local" id="gEnd" required></label>
+            <label class="check-row"><input type="checkbox" id="gFollow" checked> Entrants must follow the channel</label>
+            <div class="form2"><label>Minimum points (0 = none)<input type="number" id="gPoints" min="0" value="0"></label>
+            <label>Minimum wager this month, USD (0 = none)<input type="number" id="gWager" min="0" value="0"></label></div>
+            <div class="mono" id="gWarn"></div>
             <button class="btn btn-primary">Create giveaway</button>
           </form>
         </div>
         <div class="panel"><h3>Giveaways</h3><div class="alist" id="list"></div></div>
-      </div>
-    </div>
-
-    <!-- LEADERBOARD -->
-    <div data-pane="leaderboard" hidden>
-      <div class="panel" style="max-width:720px">
-        <h3>Monthly leaderboard</h3><p>One line per player: <code>name, wagered, prize</code>. Saving replaces the current leaderboard.</p>
-        <form class="form" id="lbForm">
-          <label>Prize pool (USD)<input type="number" id="lbPool" min="0" value="10000"></label>
-          <label>Rows<textarea id="lbRows" placeholder="KrakenSlots, 482310, $3000"></textarea></label>
-          <button class="btn btn-primary">Save leaderboard</button>
-        </form>
       </div>
     </div>
   </div>

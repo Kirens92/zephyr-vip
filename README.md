@@ -38,6 +38,33 @@ node --no-warnings server.js     # requires Node >= 22.5, no npm dependencies
 
 Run the app as a **single replica** (SQLite, in-memory rate limits).
 
+## Kick channel integration (follows and points)
+
+Kick's public API has **no endpoint to check whether a user follows a channel and none that exposes a viewer's channel points**. This project therefore uses Kick **webhooks**:
+
+- `channel.followed` fills the follower list that giveaways with "must follow the channel" check against.
+- `chat.message.sent`, `channel.subscription.*` and `kicks.gifted` award **site points** (editable rules in the admin panel). These points are tracked by this site and are separate from Kick's own channel points. You can import balances from a chat bot as CSV or adjust them by hand.
+- Kick sends no "unfollow" event and cannot list existing followers. Paste the usernames of people who already followed (Admin → Channel & points → Followers) and the list stays current from then on.
+
+Setup (Admin → Channel & points):
+
+1. In the Kick developer portal enable **webhooks** for your app and set the webhook URL to `BASE_URL/webhooks/kick`.
+2. Make sure `BASE_URL/auth/kick/callback` is a redirect URI of the app.
+3. Click **Connect channel** and sign in with the **streamer account** (scopes: `user:read channel:read events:subscribe`). The app subscribes to the events itself.
+
+Webhook requests are verified with Kick's public RSA key (fetched from Kick and cached), checked for freshness and deduplicated by message ID. Channel tokens are stored encrypted (AES-256-GCM, key derived from `SECRET_KEY`, or `ADMIN_TOKEN` if unset).
+
+## Casino wager sync
+
+Every casino affiliate API is different, so sync is configured per casino (Admin → Casinos & sync → Wager sync) instead of being hard-coded:
+
+- **API URL** with placeholders such as `{month_start}`, `{month_end}`, `{start_ms}`, `{end_ms}`, optional **headers** (API key, stored encrypted and never shown again), and the JSON path of the list, the username field and the wager field. A multiplier handles APIs that return cents.
+- **Test** fetches and parses without saving, then **Save** and enable automatic refresh (5 to 1440 minutes).
+- No API? Paste a CSV (`username, wagered`) per casino or use the manual source.
+- The combined leaderboard sums all casinos. The same username at several casinos counts as one player, and viewers can link their casino accounts to their Kick account (approved by an admin) for exact matching.
+- Finished months are archived automatically after one last sync, and can be re-archived or exported as CSV.
+- In production, sync URLs that resolve to private or local addresses are blocked (set `SYNC_ALLOW_PRIVATE=1` to allow them).
+
 ## Rules
 
 - Entry: signed-in Kick users only, once per giveaway.
