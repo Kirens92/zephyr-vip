@@ -7,6 +7,7 @@ WORKDIR /app
 # no npm dependencies: only app files are needed
 COPY --chown=node:node package.json server.js ./
 COPY --chown=node:node public ./public
+COPY --chown=node:node views ./views
 
 # SQLite database and uploaded logos live here -> mount a persistent volume on /app/data
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

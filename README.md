@@ -2,6 +2,12 @@
 
 Strona streamera: miesięczny leaderboard, giveaway'e z logowaniem przez Kick, blokada "jedna wygrana na miesiąc" i losowania provably fair.
 
+## Struktura
+
+- `server.js`: serwer HTTP, API, SQLite, OAuth Kick, szablony stron.
+- `views/`: podstrony (`home`, `leaderboard`, `giveaways`, `partners`, `winners`, `fair-play`, `faq`, `verify`, `terms`, `privacy`, `admin`). Wspólny układ jest w `views/partials/` (`head`, `header`, `footer`, `elig`) i wstawiany przez `<!--#include nazwa-->`. Nazwa marki to `{{BRAND}}`.
+- `public/`: `styles.css` (motyw strony), `admin.css` (panel), `app.js`, `verify.js`, `admin.js`, ikony (`icons.svg`), grafiki (`img/`), fonty (`fonts/`, Inter i Space Grotesk na licencji OFL).
+
 ## Uruchomienie (lokalnie)
 
 ```bash

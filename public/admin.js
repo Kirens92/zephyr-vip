@@ -65,7 +65,7 @@ function resetCasinoForm() {
 async function loadCasinos() {
   casinos = (await api('/api/admin/casinos')).casinos;
   $('#cList').innerHTML = casinos.length ? casinos.map((c) => `
-    <div class="arow"><div class="grow"><div class="thumb">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : '🎰'}</div>
+    <div class="arow"><div class="grow"><div class="thumb">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : '—'}</div>
       <div><b>${esc(c.name)}</b> <span class="st ${c.active ? 'open' : 'cancelled'}">${c.active ? 'widoczne' : 'ukryte'}</span>
         <small>${esc(c.bonus || 'brak bonusu')}${c.code ? ' · kod: ' + esc(c.code) : ''}</small>
         <small>Kliknięcia: <b>${num(c.clicks_30d)}</b> (30 dni) · <b>${num(c.clicks_total)}</b> (łącznie) · link: <span class="mono">/go/${c.id}</span></small></div></div>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<!--#include head-->
+<title>Zwycięzcy | {{BRAND}}</title>
+<meta name="description" content="Lista ostatnich zwycięzców giveawayów z linkami do weryfikacji losowania.">
+</head>
+<body data-page="winners">
+<!--#include header-->
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#crown"/></svg></div>
+      <h1 class="reveal d1">Hall of <span class="gold">Fame</span></h1>
+      <p class="reveal d2">Każde losowanie ma publiczny dowód. Kliknij „Weryfikuj”, aby samodzielnie sprawdzić wynik.</p>
+    </div>
+  </section>
+  <section class="section tight">
+    <div class="container"><div class="winners" id="winList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>
+  </section>
+  <section class="section">
+    <div class="container">
+      <div class="sec-head reveal"><span class="eyebrow">Status gracza</span><h2>Sprawdź, czy ktoś już wygrał</h2><p>Wpisz nazwę Kick i zobacz, czy może jeszcze wygrać w tym miesiącu.</p></div>
+      <!--#include elig-->
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -437,7 +437,7 @@ route('PUT', /^\/api\/admin\/leaderboard$/, async (req, res) => {
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (ms) => dayFmt.format(new Date(ms));
 const BOT_RE = /bot|crawl|spider|slurp|headless|preview|curl|wget|python-requests|monitor|facebookexternalhit/i;
-const TRACK_PATHS = new Set(['/', '/verify', '/terms', '/privacy']);
+const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/verify', '/terms', '/privacy']);
 
 // Privacy-friendly visitor id: salted daily hash of IP+UA. Raw IP is never stored.
 function visitorId(req) {
@@ -469,7 +469,7 @@ function cleanCasino(b) {
 route('POST', /^\/api\/track$/, async (req, res) => {
   rateLimit(req, 'track', 120, 60000);
   const b = await readJson(req, 4096);
-  const p = String(b.path || '').replace(/^\/verify\/\d+$/, '/verify');
+  const p = String(b.path || '').replace(/^\/verify\/\d+$/, '/verify').replace(/(.)\/$/, '$1');
   if (!isBot(req) && TRACK_PATHS.has(p)) {
     let ref = '';
     try { const h = new URL(String(b.referrer || '')).host; if (h && h !== new URL(BASE_URL).host) ref = h.slice(0, 80); } catch { /* none */ }
@@ -571,21 +571,44 @@ route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
   });
 });
 
-// ---------- static ----------
+// ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
-const PAGES = { '/': 'index.html', '/admin': 'admin.html', '/verify': 'verify.html', '/terms': 'terms.html', '/privacy': 'privacy.html' };
+const VIEWS = path.join(__dirname, 'views');
+const PAGES = {
+  '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
+  '/fair-play': 'fair-play', '/faq': 'faq', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
+};
+const tplCache = new Map();
+function renderPage(name) {
+  if (PROD && tplCache.has(name)) return tplCache.get(name);
+  let html = fs.readFileSync(path.join(VIEWS, `${name}.html`), 'utf8');
+  html = html.replace(/<!--#include ([a-z-]+)-->/g, (m, n) => fs.readFileSync(path.join(VIEWS, 'partials', `${n}.html`), 'utf8'));
+  html = html.replace(/\{\{BRAND\}\}/g, BRAND.replace(/[<>&"']/g, ''));
+  if (PROD) tplCache.set(name, html);
+  return html;
+}
 function serveStatic(req, res, pathname) {
-  let file = PAGES[pathname] || (/^\/verify\/\d+$/.test(pathname) ? 'verify.html' : pathname.slice(1));
-  const full = path.normalize(path.join(PUB, file));
+  const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : null);
+  if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+  const full = path.normalize(path.join(PUB, clean.slice(1)));
   if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
-    return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+    return send(res, 404, renderPage404(), { 'Content-Type': MIME['.html'] });
   }
   const ext = path.extname(full);
-  const isHtml = ext === '.html';
+  const st = fs.statSync(full);
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  const immutable = ext === '.woff2';
+  if (req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' });
   send(res, 200, fs.readFileSync(full), {
-    'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': isHtml ? 'no-cache' : 'public, max-age=3600',
+    'Content-Type': MIME[ext] || (immutable ? 'font/woff2' : 'application/octet-stream'),
+    // fonts never change; everything else is revalidated with an ETag so deploys show up immediately
+    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    ETag: etag,
   });
+}
+function renderPage404() {
+  return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Nie znaleziono strony.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Wróć na start</a></div></div></section></main>`);
 }
 
 const server = http.createServer(async (req, res) => {
