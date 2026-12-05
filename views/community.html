@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<title>Community | {{BRAND}}</title>
+<meta name="description" content="Top points, KICKs gifters and subscribers.">
+</head>
+<body data-page="community">
+<!--#include header-->
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#users"/></svg></div>
+      <h1 class="reveal d1">Our <span class="grad">community</span></h1>
+      <p class="reveal d2">The people who make the channel what it is.</p>
+    </div>
+  </section>
+  <section class="section tight"><div class="container">
+    <div class="comm-grid">
+      <div class="glass pad reveal"><h3 class="panel-title">Top points</h3><div id="cPoints"><div class="skeleton"></div></div></div>
+      <div class="glass pad reveal d1"><h3 class="panel-title">KICKs gifted</h3><div class="pills" style="margin-bottom:14px"><button class="pill-btn on" data-kp="week">Week</button><button class="pill-btn" data-kp="month">Month</button><button class="pill-btn" data-kp="lifetime">All time</button></div><div id="cKicks"></div></div>
+      <div class="glass pad reveal"><h3 class="panel-title">Top sub gifters</h3><div id="cGifters"></div></div>
+      <div class="glass pad reveal d1"><h3 class="panel-title">Subscribers</h3><div id="cSubs"></div></div>
+    </div>
+  </div></section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -84,7 +84,7 @@
   setInterval(tick, 1000);
 
   /* ---------- leaderboard ---------- */
-  S.lb = { month: null, casino: 'all', pool: null };
+  S.lb = { period: null, kind: 'month', casino: 'all', pool: null };
   const ago = (ms) => { const sec = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (sec < 90) return 'just now'; const m = Math.round(sec / 60); if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 36) return `${h} h ago`; return `${Math.round(h / 24)} d ago`; };
   const brk = (x) => (x.breakdown && x.breakdown.length > 1 ? `<small>${x.breakdown.map((c) => `${esc(c.casino)} ${money(c.wagered)}`).join(' · ')}</small>` : '');
   function lbControls(d) {
@@ -94,15 +94,22 @@
         .concat(d.casinos.map((c) => `<button class="pill-btn ${String(S.lb.casino) === String(c.id) ? 'on' : ''}" data-casino="${c.id}">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}${esc(c.name)}</button>`)).join('');
       $$('[data-casino]', pills).forEach((b) => (b.onclick = () => { S.lb.casino = b.dataset.casino; loadLeaderboard(); }));
     }
-    const sel = $('#lbMonth');
+    const kinds = $('#lbKinds'), sel = $('#lbMonth');
+    const lists = { month: d.months.map((m) => ({ key: m, label: m + (m === d.current ? ' (current)' : '') })), week: (d.weeks || []).map((w) => ({ key: w, label: w })), event: d.events || [] };
+    if (kinds) {
+      const have = Object.entries({ month: 'Monthly', week: 'Weekly', event: 'Events' }).filter(([k]) => k === 'month' || lists[k].length);
+      kinds.hidden = have.length < 2;
+      kinds.innerHTML = have.map(([k, l]) => `<button class="pill-btn ${S.lb.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('');
+      $$('[data-kind]', kinds).forEach((b) => (b.onclick = () => { S.lb.kind = b.dataset.kind; S.lb.period = lists[S.lb.kind][0]?.key || null; loadLeaderboard(); }));
+    }
     if (sel) {
-      sel.innerHTML = d.months.map((m) => `<option value="${m}" ${m === d.month ? 'selected' : ''}>${m}${m === d.current ? ' (current)' : ''}</option>`).join('');
-      sel.onchange = () => { S.lb.month = sel.value; loadLeaderboard(); };
+      sel.innerHTML = (lists[S.lb.kind] || lists.month).map((m) => `<option value="${esc(m.key)}" ${m.key === d.period.key ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+      sel.onchange = () => { S.lb.period = sel.value; loadLeaderboard(); };
     }
     const meta = $('#lbMeta');
     if (meta) {
       const src = d.casinos.filter((c) => c.auto).length;
-      meta.innerHTML = `${d.frozen ? `<span class="status-pill ok">${icon('lock')} Archived final results</span>` : d.month !== d.current ? '<span class="status-pill">Past month</span>' : `<span class="status-pill ok"><i class="dot"></i> Live</span>`}
+      meta.innerHTML = `${d.frozen ? `<span class="status-pill ok">${icon('lock')} Archived final results</span>` : !d.endsAt ? '<span class="status-pill">Finished period</span>' : `<span class="status-pill ok"><i class="dot"></i> Live</span>`}<span class="status-pill">${esc(d.period.label)}</span>
         ${d.updatedAt ? `<span>Wager data updated <b>${ago(d.updatedAt)}</b></span>` : '<span>No wager data yet</span>'}${src ? `<span>${src} casino${src > 1 ? 's' : ''} synced automatically</span>` : ''}`;
     }
     const wc = $('#wagerCasino');
@@ -111,13 +118,14 @@
   }
   async function loadLeaderboard() {
     const qs = new URLSearchParams();
-    if (S.lb.month) qs.set('month', S.lb.month);
+    if (S.lb.period) qs.set('period', S.lb.period);
     if (String(S.lb.casino) !== 'all') qs.set('casino', S.lb.casino);
     const d = await api('/api/leaderboard' + (qs.toString() ? `?${qs}` : ''));
     S.monthEnd = d.endsAt;
     $$('#pool').forEach((el) => { if (S.lb.pool !== d.prizePool) odometer(el, d.prizePool); });
     S.lb.pool = d.prizePool;
-    const ml = $('#monthLabel'); if (ml) ml.textContent = d.month;
+    const ml = $('#monthLabel'); if (ml) ml.textContent = d.period.kind === 'month' ? d.month : d.period.label;
+    S.lb.kind = d.period.kind === 'event' ? 'event' : d.period.kind;
     lbControls(d);
     const e = d.entries;
     if ($('#fcLeader')) $('#fcLeader').textContent = e[0] ? `${e[0].username} · ${money(e[0].wagered)}` : 'Soon';
@@ -148,18 +156,19 @@
 
   /* ---------- giveaways ---------- */
   function reqChips(g) {
-    const r = g.requirements || {}, chk = (k) => g.checks?.checks.find((c) => c.key === k);
+    const r = g.requirements || {}, extra = [g.kind === 'keyword' ? `<span class="req">${icon('bolt')}Chat giveaway: type ${esc(g.keyword)}</span>` : '', g.weighted ? `<span class="req" title="Higher VIP tiers get more tickets. The weights are part of the public proof.">${icon('crown')}Weighted by VIP tier</span>` : ''].join(''), chk = (k) => g.checks?.checks.find((c) => c.key === k);
     const chip = (key, label, c) => { const st = !c || c.ok == null ? '' : c.ok ? 'ok' : 'bad'; return `<span class="req ${st}">${st === 'ok' ? icon('check') : st === 'bad' ? icon('close') : icon('lock')}${label}</span>`; };
     const out = [];
     if (r.follow) out.push(chip('follow', `Follow ${esc(S.app.channel.slug)}`, chk('follow')));
     if (r.minPoints > 0) out.push(chip('points', `${r.minPoints.toLocaleString('en-US')}+ points`, chk('points')));
     if (r.minWager > 0) out.push(chip('wager', `$${r.minWager.toLocaleString('en-US')}+ wagered`, chk('wager')));
-    return out.length ? `<div class="reqs">${out.join('')}</div>` : '';
+    return out.length || extra ? `<div class="reqs">${extra}${out.join('')}</div>` : '';
   }
   function gaCard(g, eligible) {
     const me = S.app.me, open = g.status === 'open';
     let action;
     if (!open) action = `<a class="btn btn-glass btn-block" href="/verify/${g.id}">${icon('shield')} Verify draw #${g.id}</a>`;
+    else if (g.kind === 'keyword') action = `<a class="btn btn-kick btn-block" href="${esc(S.app.channel.url)}" target="_blank" rel="noopener">${icon('kick')} Type <b>${esc(g.keyword)}</b> in the chat</a>`;
     else if (!me) action = `<button class="btn btn-kick btn-block" data-login>${icon('kick')} Sign in to join</button>`;
     else if (g.joined) action = `<button class="btn btn-glass btn-block" disabled>${icon('check')} You are entered</button>`;
     else if (eligible === false) action = `<button class="btn btn-glass btn-block" disabled>${icon('lock')} You already won this month</button>`;
@@ -241,16 +250,18 @@
 
   /* ---------- partners ---------- */
   async function loadCasinos() {
-    const { casinos } = await api('/api/casinos');
+    const { casinos, blocked } = await api('/api/casinos');
     const list = $('#casinoList');
+    const bn = $('#promoNotice'); if (bn) bn.innerHTML = blocked ? `<div class="notice">${icon('lock')}<div>${blocked === 'optout' ? '<b>Casino promotions are switched off for your account.</b> You can turn them back on in your profile.' : '<b>Casino offers are not shown in your region.</b> Leaderboards and giveaways stay available.'}</div></div>` : (new URLSearchParams(location.search).get('blocked') ? `<div class="notice">${icon('lock')}<div>That offer is not available for you.</div></div>` : '');
     if (list) {
       list.innerHTML = casinos.length ? casinos.map((c) => `<article class="partner glass hover reveal">
         <div class="plogo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<b>${esc(c.name)}</b>`}</div>
-        <h3>${esc(c.name)}</h3>
+        <h3>${esc(c.name)}${c.rating ? ` <span class="rating" title="${c.rating} out of 5">${icon('star')} ${Number(c.rating).toFixed(1)}</span>` : ''}</h3>
         ${c.bonus ? `<div class="bonus">${icon('gift')} ${esc(c.bonus)}</div>` : ''}
         ${c.description ? `<p>${esc(c.description)}</p>` : '<p></p>'}
         ${c.code ? `<button class="code" data-code="${esc(c.code)}" title="Click to copy">Code: <b>${esc(c.code)}</b> <span>${icon('copy')} copy</span></button>` : ''}
         <a class="btn btn-primary btn-block" href="/go/${c.id}" target="_blank" rel="sponsored noopener noreferrer">Claim bonus ${icon('arrow')}</a>
+        <a class="link-arrow center" href="/casino/${c.id}">Read the review ${icon('arrow')}</a>
       </article>`).join('') : '<div class="empty">Partners will appear soon.</div>';
       $$('[data-code]').forEach((b) => (b.onclick = async () => {
         try { await navigator.clipboard.writeText(b.dataset.code); toast('Copied code ' + b.dataset.code); } catch { toast('Code: ' + b.dataset.code); }
@@ -420,11 +431,18 @@
   /* ---------- init ---------- */
   const burger = $('#burger'), menu = $('#menu');
   burger?.addEventListener('click', () => { const o = menu.classList.toggle('open'); burger.setAttribute('aria-expanded', o); burger.innerHTML = icon(o ? 'close' : 'menu'); });
-  $$('#menu a').forEach((a) => { if (a.dataset.nav === page) a.classList.add('active'); });
+  $$('#menu a').forEach((a) => { if (a.dataset.nav === page) { a.classList.add('active'); a.closest('.more')?.classList.add('active'); } });
+  const more = $('.more');
+  if (more) {
+    const mb = $('.more-btn', more);
+    mb.addEventListener('click', (e) => { e.stopPropagation(); const o = more.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
+    document.addEventListener('click', (e) => { if (!more.contains(e.target)) { more.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') more.classList.remove('open'); });
+  }
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
   observe();
 
-  (async function init() {
+  const ready = (async function init() {
     try {
       S.app = await api('/api/state');
       $$('[data-brand]').forEach((n) => (n.textContent = S.app.brand));
@@ -446,5 +464,6 @@
     } catch (e) { toast(e.message, 'err'); }
   })();
 
-  window.ZV = { esc, api, icon, avatar, toast, confetti };
+  window.ZV = { esc, api, icon, avatar, toast, confetti, money, startLogin, observe, countTo, S, ready, fmtDate, ago };
+  const pg = document.createElement('script'); pg.src = '/pages.js'; document.body.append(pg);
 })();

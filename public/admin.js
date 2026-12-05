@@ -12,9 +12,9 @@ function toast(msg, type = 'ok') {
   $('#toasts').append(t); setTimeout(() => t.remove(), 5000);
 }
 async function api(url, method = 'GET', body) {
-  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Admin-Token': token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Error');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status: r.status, code: d.code });
   return d;
 }
 const fail = (e) => toast(e.message, 'err');
@@ -57,6 +57,16 @@ async function loadStats() {
   $('#topCasinos').innerHTML = rank(d.topCasinos, (r) => `${num(r.clicks)} clicks`);
   $('#topRef').innerHTML = rank(d.topReferrers, (r) => num(r.n));
   $('#topPages').innerHTML = rank(d.topPages, (r) => num(r.n));
+  if (window.ADM?.me?.role === 'owner') loadConversions().catch(() => {});
+}
+async function loadConversions() {
+  const d = await api('/api/admin/conversions?days=' + $('#range').value);
+  $('#convBox').hidden = false;
+  $('#convTable').innerHTML = `<div class="scroll"><table class="tbl wide"><tr><th>Casino</th><th>Clicks</th><th>Registrations</th><th>Deposits</th><th>Click to reg.</th><th>Revenue</th><th>EPC</th><th>Postback URL</th></tr>${d.rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${num(r.clicks)}</td><td>${num(r.registrations)}</td><td>${num(r.deposits)}</td><td>${r.clickToReg}%</td><td>$${num(r.revenue)}</td><td>$${num(r.epc)}</td>
+    <td><button class="btn btn-ghost btn-sm" data-pb="${esc(r.postbackUrl)}">Copy URL</button> <button class="btn btn-ghost btn-sm" data-pbnew="${r.id}">New secret</button>${r.subParam ? '' : ' <span class="pill warn">set a sub-id parameter</span>'}</td></tr>`).join('')}</table></div>
+    <p class="mono">Replace the placeholders with your casino's macros, for example <code>{click_id}</code> becomes its sub-id macro. The secret in the URL authenticates the casino, so keep it private.</p>`;
+  $$('[data-pb]').forEach((b) => (b.onclick = () => copy(b.dataset.pb)));
+  $$('[data-pbnew]').forEach((b) => (b.onclick = async () => { if (!confirm('Create a new secret? The old postback URL stops working.')) return; try { await api(`/api/admin/casinos/${b.dataset.pbnew}/postback-secret`, 'POST', {}); loadConversions(); } catch (e) { fail(e); } }));
 }
 $('#range').onchange = () => loadStats().catch(fail);
 
@@ -125,7 +135,7 @@ $('#ptsImport').onsubmit = async (e) => {
 
 /* ---------- casinos ---------- */
 function resetCasinoForm() {
-  editId = null; $('#cForm').reset(); $('#cActive').checked = true; $('#cSort').value = 0;
+  editId = null; $('#cForm').reset(); $('#cActive').checked = true; $('#cSort').value = 0; $('#cRating').value = 0;
   $('#cFormTitle').textContent = 'Add casino'; $('#cCancel').hidden = true; $('#cSave').textContent = 'Save casino';
 }
 async function loadCasinos() {
@@ -142,6 +152,8 @@ async function loadCasinos() {
     const c = casinos.find((x) => x.id === Number(b.dataset.edit)); editId = c.id;
     $('#cName').value = c.name; $('#cUrl').value = c.url; $('#cBonus').value = c.bonus; $('#cCode').value = c.code;
     $('#cDesc').value = c.description; $('#cLogo').value = c.logo; $('#cSort').value = c.sort; $('#cActive').checked = !!c.active;
+    $('#cLicense').value = c.license || ''; $('#cMinDep').value = c.min_deposit || ''; $('#cWagering').value = c.wagering || ''; $('#cPayout').value = c.payout_speed || ''; $('#cKyc').value = c.kyc || '';
+    $('#cRating').value = c.rating || 0; $('#cPros').value = c.pros || ''; $('#cCons').value = c.cons || ''; $('#cDetails').value = c.details || ''; $('#cBlocked').value = c.blocked_countries || ''; $('#cSub').value = c.sub_param || '';
     $('#cFormTitle').textContent = 'Edit: ' + c.name; $('#cCancel').hidden = false; $('#cSave').textContent = 'Save changes';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
@@ -158,7 +170,9 @@ $('#cForm').onsubmit = async (e) => {
   try {
     let logo = $('#cLogo').value.trim(); const f = $('#cFile').files[0];
     if (f) { if (f.size > 1.5 * 1024 * 1024) throw new Error('File is too large (max 1.5 MB)'); logo = (await api('/api/admin/upload', 'POST', { data: await fileToB64(f) })).path; }
-    const body = { name: $('#cName').value, url: $('#cUrl').value, bonus: $('#cBonus').value, code: $('#cCode').value, description: $('#cDesc').value, logo, sort: Number($('#cSort').value), active: $('#cActive').checked };
+    const body = { name: $('#cName').value, url: $('#cUrl').value, bonus: $('#cBonus').value, code: $('#cCode').value, description: $('#cDesc').value, logo, sort: Number($('#cSort').value), active: $('#cActive').checked,
+      license: $('#cLicense').value, minDeposit: $('#cMinDep').value, wagering: $('#cWagering').value, payoutSpeed: $('#cPayout').value, kyc: $('#cKyc').value, rating: Number($('#cRating').value) || 0,
+      pros: $('#cPros').value, cons: $('#cCons').value, details: $('#cDetails').value, blockedCountries: $('#cBlocked').value, subParam: $('#cSub').value };
     if (editId) await api('/api/admin/casinos/' + editId, 'PUT', body); else await api('/api/admin/casinos', 'POST', body);
     toast('Saved'); resetCasinoForm(); loadCasinos();
   } catch (err) { fail(err); }
@@ -205,6 +219,8 @@ $('#csvForm').onsubmit = async (e) => {
 async function loadLeaderboardAdmin() {
   const [cfg, cs, sn, links] = await Promise.all([api('/api/admin/leaderboard/config'), api('/api/admin/casinos'), api('/api/admin/snapshots'), api('/api/admin/links')]);
   $('#lbPool').value = cfg.prizePool; $('#lbPrizes').value = cfg.prizes.join('\n'); $('#lbAuto').checked = cfg.autoApproveLinks;
+  $('#lbWeekly').checked = cfg.weeklyEnabled; $('#lbWeekPool').value = cfg.weekPool; $('#lbWeekPrizes').value = cfg.weekPrizes.join('\n');
+  loadPeriods().catch(fail);
   const opts = ['<option value="0">Manual (no casino)</option>', ...cs.casinos.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`)];
   $('#manCasino').innerHTML = opts.join('');
   $('#expCasino').innerHTML = '<option value="all">All casinos</option>' + opts.join('');
@@ -218,7 +234,7 @@ async function loadLeaderboardAdmin() {
 }
 $('#lbForm').onsubmit = async (e) => {
   e.preventDefault();
-  try { await api('/api/admin/leaderboard/config', 'PUT', { prizePool: Number($('#lbPool').value), prizes: $('#lbPrizes').value.split('\n'), autoApproveLinks: $('#lbAuto').checked }); toast('Saved'); } catch (err) { fail(err); }
+  try { await api('/api/admin/leaderboard/config', 'PUT', { prizePool: Number($('#lbPool').value), prizes: $('#lbPrizes').value.split('\n'), autoApproveLinks: $('#lbAuto').checked, weeklyEnabled: $('#lbWeekly').checked, weekPool: Number($('#lbWeekPool').value) || 0, weekPrizes: $('#lbWeekPrizes').value.split('\n') }); toast('Saved'); } catch (err) { fail(err); }
 };
 $('#manForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -237,12 +253,22 @@ $('#expBtn').onclick = async () => {
   } catch (e) { fail(e); }
 };
 
+async function loadPeriods() {
+  const { periods } = await api('/api/admin/periods');
+  $('#perList').innerHTML = periods.length ? periods.map((p) => `<div class="arow"><div><b>${esc(p.label)}</b> <span class="mono">${p.key}</span><small>${new Date(p.start_ms).toISOString().slice(0, 10)} to ${new Date(p.end_ms).toISOString().slice(0, 10)} · pool $${num(p.prize_pool)} · ${p.prizes.length} prizes</small></div><button class="btn btn-ghost btn-sm" data-delper="${p.id}">Delete</button></div>`).join('') : '<div class="empty">No events yet.</div>';
+  $$('[data-delper]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this event with all its wager data?')) return; try { await api('/api/admin/periods/' + b.dataset.delper, 'DELETE'); loadPeriods(); } catch (e) { fail(e); } }));
+}
+$('#perForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/api/admin/periods', 'POST', { label: $('#perLabel').value, start: $('#perStart').value, end: $('#perEnd').value, prizePool: Number($('#perPool').value) || 0, prizes: $('#perPrizes').value.split('\n') }); toast('Event created'); e.target.reset(); loadPeriods(); } catch (err) { fail(err); }
+};
+
 /* ---------- giveaways ---------- */
 async function loadGiveaways() {
   const [{ giveaways }, ch] = await Promise.all([api('/api/admin/giveaways'), api('/api/admin/channel').catch(() => null)]);
   $('#gWarn').innerHTML = ch && !ch.followEnforced ? '<span class="warn">Follow check is inactive: connect the channel (Channel &amp; points tab) or import followers, otherwise this requirement is not enforced.</span>' : '';
   $('#list').innerHTML = giveaways.length ? giveaways.map((g) => {
-    const req = [g.requirements.follow ? 'follow' : '', g.requirements.minPoints ? `${num(g.requirements.minPoints)}+ points` : '', g.requirements.minWager ? `$${num(g.requirements.minWager)}+ wagered` : ''].filter(Boolean).join(', ') || 'none';
+    const req = [g.requirements.follow ? 'follow' : '', g.requirements.minPoints ? `${num(g.requirements.minPoints)}+ points` : '', g.requirements.minWager ? `$${num(g.requirements.minWager)}+ wagered` : '', g.kind === 'keyword' ? `chat keyword "${g.keyword}"` : '', g.weighted ? 'weighted tickets' : ''].filter(Boolean).join(', ') || 'none';
     return `<div class="arow"><div><b>#${g.id} · ${esc(g.title)}</b> <span class="st ${g.status}">${g.status}</span>
       <small>${esc(g.prize)} · entries: ${g.entries} · ends: ${when(g.endsAt)}${g.winner ? ' · winner: ' + esc(g.winner.username) : ''}</small>
       <small>Requirements: ${esc(req)}</small><small class="mono">seed hash: ${esc(g.seedHash)}</small></div>
@@ -257,26 +283,44 @@ async function loadGiveaways() {
     try { await api(`/api/admin/giveaways/${b.dataset.cancel}/cancel`, 'POST'); loadGiveaways(); } catch (e) { fail(e); }
   }));
 }
+$('#gKind').onchange = () => { $('#gKwWrap').hidden = $('#gKind').value !== 'keyword'; };
 $('#gaForm').onsubmit = async (e) => {
   e.preventDefault();
   try {
     await api('/api/admin/giveaways', 'POST', { title: $('#gTitle').value, prize: $('#gPrize').value, description: $('#gDesc').value, endsAt: new Date($('#gEnd').value).getTime(),
-      requireFollow: $('#gFollow').checked, minPoints: Number($('#gPoints').value) || 0, minWager: Number($('#gWager').value) || 0 });
+      requireFollow: $('#gFollow').checked, minPoints: Number($('#gPoints').value) || 0, minWager: Number($('#gWager').value) || 0,
+      kind: $('#gKind').value, keyword: $('#gKw').value, weighted: $('#gWeighted').checked });
     toast('Giveaway created'); e.target.reset(); $('#gFollow').checked = true; loadGiveaways();
   } catch (err) { fail(err); }
 };
 
 /* ---------- auth ---------- */
+const OWNER_ONLY = ['channel', 'casinos', 'leaderboard', 'live', 'team'];
 async function enter() {
-  await api('/api/admin/casinos'); // token check
+  const me = await api('/api/admin/me');
+  window.ADM.me = me;
   $('#gate').hidden = true; $('#app').hidden = false; $('#out').hidden = false;
+  $('#whoami').textContent = `Signed in as ${me.name} (${me.role === 'owner' ? 'owner' : 'moderator'})`;
+  $$('#atabs [data-owner]').forEach((b) => (b.hidden = me.role !== 'owner'));
   const flag = new URLSearchParams(location.search).get('channel');
   if (flag) { history.replaceState(null, '', '/admin'); sessionStorage.setItem('admTab', 'channel'); setTimeout(() => (flag === 'connected' ? toast('Kick channel connected') : toast('Connecting the Kick channel failed. Check the app keys and redirect URI.', 'err')), 300); }
-  showTab(sessionStorage.getItem('admTab') || 'stats');
+  let tab = sessionStorage.getItem('admTab') || 'stats';
+  if (me.role !== 'owner' && OWNER_ONLY.includes(tab)) tab = 'giveaways';
+  showTab(tab);
 }
 $('#gateForm').onsubmit = async (e) => {
   e.preventDefault(); token = $('#tok').value;
-  try { await enter(); sessionStorage.setItem('adm', token); } catch { toast('Invalid token', 'err'); }
+  try { await enter(); sessionStorage.setItem('adm', token); } catch { token = ''; toast('Invalid token', 'err'); }
 };
-$('#out').onclick = () => { sessionStorage.removeItem('adm'); location.reload(); };
-if (token) enter().catch(() => sessionStorage.removeItem('adm'));
+$('#acctForm').onsubmit = async (e) => {
+  e.preventDefault(); token = '';
+  try {
+    await api('/api/admin/session/login', 'POST', { username: $('#aUser').value, password: $('#aPass').value, code: $('#aCode').value });
+    sessionStorage.removeItem('adm'); await enter();
+  } catch (err) {
+    if (err.code === 'TOTP_REQUIRED') { $('#aCodeWrap').hidden = false; $('#aCode').focus(); toast(err.message); } else toast(err.message, 'err');
+  }
+};
+$('#out').onclick = async () => { sessionStorage.removeItem('adm'); try { await api('/api/admin/session/logout', 'POST', {}); } catch { /* ignore */ } location.reload(); };
+window.ADM = { api, toast, esc, num, when, fail, $, $$, debounce, copy, LOADERS, get token() { return token; }, me: null };
+enter().catch(() => { sessionStorage.removeItem('adm'); token = ''; });
