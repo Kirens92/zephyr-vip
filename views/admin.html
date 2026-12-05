@@ -266,6 +266,17 @@
       </div>
       <div class="panel" id="huntManage" style="margin-top:22px" hidden></div>
       <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Providers</h3><p>Add the provider logo once; every slot you link to it shows it on the site and in the overlay.</p>
+          <form class="form2" id="provForm"><label>Name<input type="text" id="pvName" maxlength="60" required placeholder="Pragmatic Play"></label><label>Accent colour (optional)<input type="text" id="pvColor" maxlength="7" placeholder="#8b5cf6"></label>
+          <label class="full">Logo (PNG/JPG/WEBP upload or https URL)<input type="file" id="pvFile" accept="image/png,image/jpeg,image/webp"></label><label class="full"><input type="text" id="pvLogo" maxlength="500" placeholder="https://..."></label><div class="full"><button class="btn btn-primary">Save provider</button></div></form>
+          <div class="alist" id="provList"></div></div>
+        <div class="panel"><h3>Slots</h3><p>Hunt entries are matched to a slot by name (not case-sensitive). Without a cover, an original generated cover is shown. Only upload images you have the right to use.</p>
+          <form class="form2" id="slotForm"><label>Slot name<input type="text" id="slName" maxlength="80" required placeholder="Gates of Olympus"></label><label>Provider<select id="slProv"></select></label>
+          <label>RTP %<input type="number" id="slRtp" min="0" max="100" step="0.01"></label><label>Volatility<input type="text" id="slVol" maxlength="20" placeholder="High"></label><label>Max win<input type="text" id="slMax" maxlength="20" placeholder="5000x"></label>
+          <label class="full">Cover (upload or https URL, portrait works best)<input type="file" id="slFile" accept="image/png,image/jpeg,image/webp"></label><label class="full"><input type="text" id="slCover" maxlength="500" placeholder="https://..."></label><div class="full"><button class="btn btn-primary">Save slot</button></div></form>
+          <div class="alist" id="slotList"></div></div>
+      </div>
+      <div class="admin-grid" style="margin-top:22px">
         <div class="panel"><h3>Big wins board</h3>
           <form class="form2" id="winForm"><label>Game<input type="text" id="wGame" maxlength="80" required></label><label>Bet<input type="number" id="wBet" min="0" step="any" required></label><label>Win<input type="number" id="wWin" min="0" step="any" required></label>
           <label>Date<input type="date" id="wDate"></label><label class="full">Clip link (https)<input type="text" id="wClip" maxlength="300" placeholder="https://kick.com/..."></label><div class="full"><button class="btn btn-primary">Add win</button></div></form><div class="alist" id="winList2"></div></div>

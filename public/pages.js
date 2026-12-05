@@ -94,6 +94,14 @@
     }));
     observe();
   }
+  function nowPlaying(h) {
+    const cur = h.bonuses.find((b) => b.id === h.current); if (!cur) return '';
+    const next = h.bonuses.filter((b) => b.win == null && b.id !== cur.id).slice(0, 6);
+    const c = esc(h.currency);
+    const meta = [cur.provider && esc(cur.provider), cur.rtp != null && `RTP ${num(cur.rtp)}%`, cur.volatility && esc(cur.volatility), cur.maxWin && `max ${esc(cur.maxWin)}`].filter(Boolean).join(' · ');
+    return `<div class="nowplay"><img class="np-cover" src="${esc(cur.cover)}" alt="${esc(cur.game)}"><div class="np-info"><span class="np-tag"><i class="dot"></i> Now playing</span><h4>${esc(cur.game)}</h4>${cur.providerLogo ? `<img class="np-prov" src="${esc(cur.providerLogo)}" alt="${esc(cur.provider)}">` : ''}<p>${meta}</p><div class="np-bet">Bet ${c}${num(cur.bet)} · #${cur.pos} of ${h.stats.count}</div></div>
+      ${next.length ? `<div class="np-next"><span>Up next</span><div>${next.map((b) => `<figure title="${esc(b.game)}"><img src="${esc(b.cover)}" alt="${esc(b.game)}" loading="lazy"><figcaption>${esc(b.game)}</figcaption></figure>`).join('')}</div></div>` : ''}</div>`;
+  }
   function huntCard(h, full) {
     const s = h.stats, c = esc(h.currency);
     const stat = (v, l, cls = '') => `<div class="hstat ${cls}"><b>${v}</b><span>${l}</span></div>`;
@@ -102,7 +110,8 @@
         ${s.breakEvenX != null ? stat(s.breakEvenX + 'x', 'needed to break even', 'cyan') : stat((s.profit >= 0 ? '+' : '') + c + num(s.profit), 'result', s.profit >= 0 ? 'green' : 'red')}</div>
       ${s.best ? `<p class="mono">Best so far: ${esc(s.best.game)} at ${s.best.x}x (${c}${num(s.best.win)})</p>` : ''}
       <div class="progress"><i style="width:${s.count ? Math.round((s.opened / s.count) * 100) : 0}%"></i></div>
-      ${full ? `<div class="table"><div class="row head hrow"><span>#</span><span>Game</span><span>Bet</span><span>Win</span><span>Multiplier</span></div>${h.bonuses.map((b) => `<div class="row hrow ${b.win == null ? 'pending' : ''}"><span class="rk">${b.pos}</span><span>${esc(b.game)}</span><span>${c}${num(b.bet)}</span><span>${b.win == null ? '–' : c + num(b.win)}</span><span class="${b.x >= 100 ? 'gold' : b.x >= 20 ? 'cyan' : ''}">${b.x == null ? '–' : b.x + 'x'}</span></div>`).join('')}</div>` : `<button class="btn btn-glass btn-sm" data-hunt="${h.id}">View all bonuses</button>`}</article>`;
+      ${full && h.status === 'active' ? nowPlaying(h) : ''}
+      ${full ? `<div class="table"><div class="row head hrow"><span>#</span><span>Game</span><span>Bet</span><span>Win</span><span>Multiplier</span></div>${h.bonuses.map((b) => `<div class="row hrow ${b.win == null ? 'pending' : ''} ${b.id === h.current ? 'current' : ''}"><span class="rk">${b.pos}</span><span class="gcell"><img class="gthumb" src="${esc(b.cover)}" alt="" loading="lazy"><span class="gname"><b>${esc(b.game)}</b>${b.provider ? `<small>${esc(b.provider)}</small>` : ''}</span></span><span>${c}${num(b.bet)}</span><span>${b.win == null ? '–' : c + num(b.win)}</span><span class="${b.x >= 100 ? 'gold' : b.x >= 20 ? 'cyan' : ''}">${b.x == null ? '–' : b.x + 'x'}</span></div>`).join('')}</div>` : `<button class="btn btn-glass btn-sm" data-hunt="${h.id}">View all bonuses</button>`}</article>`;
   }
   async function hunts() {
     const box = $('#huntBox'); const { hunts: list, activeId } = await api('/api/hunts');

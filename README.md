@@ -92,3 +92,6 @@ Kick does not provide casino wagering data. Enter it in the admin panel (or conn
 - Kick has no follower lookup or unfollow event: follows come from the `channel.followed` webhook; import existing followers in Admin.
 - Geo-targeting needs a country header from your CDN/proxy (e.g. `CF-IPCountry`).
 - Features were tested against mocked Kick/casino APIs only. Have gambling-promotion rules and GDPR reviewed for your audience.
+
+### Slot covers and the "now playing" overlay
+Admin → Hunts has a Providers and Slots catalog (logo, cover, RTP, volatility, max win). Hunt entries are matched to a slot by name; without a cover an original generated one is shown. The hunt page shows the current slot, the next slots and covers in the table. Overlays: `/overlay?o=hunt` (full tracker with covers) and `/overlay?o=slot` (current slot only). The first unopened bonus counts as "now playing" unless you pick another with "Set as now playing".
