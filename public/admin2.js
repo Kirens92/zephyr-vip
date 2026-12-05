@@ -43,7 +43,20 @@
 
   /* ================= hunts, big wins, predictions ================= */
   let manageId = null;
+  const up = async (file, url) => { if (file) { if (file.size > 1.5 * 1024 * 1024) throw new Error('File is too large (max 1.5 MB)'); return (await api('/api/admin/upload', 'POST', { data: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); }) })).path; } return url || ''; };
+  async function loadCatalog() {
+    const { providers, slots } = await api('/api/admin/catalog');
+    $('#slProv').innerHTML = '<option value="">(none)</option>' + providers.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    let dl = document.getElementById('slotNames'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'slotNames'; document.body.appendChild(dl); } dl.innerHTML = slots.map((x) => `<option value="${esc(x.name)}"></option>`).join('');
+    $('#provList').innerHTML = providers.length ? providers.map((p) => `<div class="arow"><div style="display:flex;gap:10px;align-items:center">${p.logo ? `<img src="${esc(p.logo)}" alt="" style="height:28px;max-width:90px;object-fit:contain">` : ''}<b>${esc(p.name)}</b></div><button class="btn btn-ghost btn-sm" data-pvdel="${p.id}">Delete</button></div>`).join('') : '<div class="empty">No providers yet.</div>';
+    $('#slotList').innerHTML = slots.length ? slots.map((x) => `<div class="arow"><div style="display:flex;gap:10px;align-items:center"><img src="${esc(x.coverUrl)}" alt="" style="width:34px;height:46px;object-fit:cover;border-radius:6px"><div><b>${esc(x.name)}</b><small>${esc(x.provider || 'no provider')}${x.rtp != null ? ' · RTP ' + num(x.rtp) + '%' : ''}${x.volatility ? ' · ' + esc(x.volatility) : ''}</small></div></div><button class="btn btn-ghost btn-sm" data-sldel="${x.id}">Delete</button></div>`).join('') : '<div class="empty">No slots yet.</div>';
+    $$('[data-pvdel]').forEach((b) => (b.onclick = async () => { try { await api('/api/admin/providers/' + b.dataset.pvdel, 'DELETE'); loadCatalog(); } catch (e) { fail(e); } }));
+    $$('[data-sldel]').forEach((b) => (b.onclick = async () => { try { await api('/api/admin/slots/' + b.dataset.sldel, 'DELETE'); loadCatalog(); } catch (e) { fail(e); } }));
+  }
+  $('#provForm').onsubmit = async (e) => { e.preventDefault(); try { const logo = await up($('#pvFile').files[0], $('#pvLogo').value.trim()); await api('/api/admin/providers', 'POST', { name: $('#pvName').value, color: $('#pvColor').value, logo }); e.target.reset(); toast('Provider saved'); loadCatalog(); } catch (err) { fail(err); } };
+  $('#slotForm').onsubmit = async (e) => { e.preventDefault(); try { const cover = await up($('#slFile').files[0], $('#slCover').value.trim()); await api('/api/admin/slots', 'POST', { name: $('#slName').value, providerId: $('#slProv').value, rtp: $('#slRtp').value, volatility: $('#slVol').value, maxWin: $('#slMax').value, cover }); e.target.reset(); toast('Slot saved'); loadHunts(); } catch (err) { fail(err); } };
   async function loadHunts() {
+    loadCatalog().catch(fail);
     const { hunts } = await api('/api/admin/hunts');
     $('#huntList').innerHTML = hunts.length ? hunts.map((h) => `<div class="arow"><div><b>${esc(h.title)}</b> <span class="pill ${h.status === 'active' ? 'good' : ''}">${h.status}</span><small>${h.stats.opened}/${h.stats.count} opened · won ${esc(h.currency)}${num(h.stats.wins)} · avg ${h.stats.avgX}x${h.stats.breakEvenX != null ? ` · break-even ${h.stats.breakEvenX}x` : ''}</small></div>
       <div class="acts"><button class="btn btn-primary btn-sm" data-manage="${h.id}">Manage</button><button class="btn btn-ghost btn-sm" data-hstate="${h.id}" data-to="${h.status === 'active' ? 'finished' : 'active'}">${h.status === 'active' ? 'Finish' : 'Reopen'}</button><button class="btn btn-ghost btn-sm" data-hdel="${h.id}">Delete</button></div></div>`).join('') : '<div class="empty">No hunts yet.</div>';
@@ -63,14 +76,15 @@
   }
   function renderManage(h) {
     if (!h) return; const box = $('#huntManage'); box.hidden = false;
-    box.innerHTML = `<h3>Manage: ${esc(h.title)}</h3><p>Enter each bonus before opening it, then type the win after you open it. Rows with a win count towards the stats shown on the site and in the overlay.</p>
-      <div class="scroll"><table class="tbl wide"><tr><th>#</th><th>Game</th><th>Bet</th><th>Win</th><th>x</th><th></th></tr>${h.bonuses.map((b) => `<tr data-b="${b.id}"><td>${b.pos}</td><td><input type="text" value="${esc(b.game)}" data-f="game" style="width:190px"></td><td><input type="number" step="any" value="${b.bet}" data-f="bet" style="width:90px"></td><td><input type="number" step="any" value="${b.win ?? ''}" data-f="win" style="width:100px" placeholder="not opened"></td><td>${b.x ?? '–'}</td>
-        <td class="inl"><button class="btn btn-primary btn-sm" data-bsave>Save</button>${b.win != null ? '<button class="btn btn-ghost btn-sm" data-bpin>Pin to big wins</button>' : ''}<button class="btn btn-ghost btn-sm" data-bdel>×</button></td></tr>`).join('')}</table></div>
+    box.innerHTML = `<h3>Manage: ${esc(h.title)}</h3><p>The first unopened bonus is shown as “now playing” unless you pick another. Slot covers come from the catalog below (matched by name). Rows with a win count towards the stats shown on the site and in the overlay.</p>
+      <div class="scroll"><table class="tbl wide"><tr><th>#</th><th>Game</th><th>Bet</th><th>Win</th><th>x</th><th></th></tr>${h.bonuses.map((b) => `<tr data-b="${b.id}"><td>${b.pos}</td><td><div style="display:flex;gap:8px;align-items:center"><img src="${esc(b.cover)}" alt="" style="width:30px;height:40px;object-fit:cover;border-radius:5px">${b.id === h.current ? '<span class="pill good">now</span>' : ''}<input type="text" value="${esc(b.game)}" data-f="game" style="width:170px" list="slotNames"></div></td><td><input type="number" step="any" value="${b.bet}" data-f="bet" style="width:90px"></td><td><input type="number" step="any" value="${b.win ?? ''}" data-f="win" style="width:100px" placeholder="not opened"></td><td>${b.x ?? '–'}</td>
+        <td class="inl"><button class="btn btn-primary btn-sm" data-bsave>Save</button>${b.win != null ? '<button class="btn btn-ghost btn-sm" data-bpin>Pin to big wins</button>' : (b.id !== h.current ? '<button class="btn btn-ghost btn-sm" data-bcur>Set as now playing</button>' : '')}<button class="btn btn-ghost btn-sm" data-bdel>×</button></td></tr>`).join('')}</table></div>
       <form class="form" id="addBonuses" style="margin-top:14px"><label>Add bonuses (one per line: Game, bet, optional win)<textarea id="bLines" placeholder="Gates of Olympus, 10&#10;Sweet Bonanza, 10, 450"></textarea></label><button class="btn btn-primary">Add</button></form>`;
     $$('tr[data-b]', box).forEach((tr) => {
       const id = tr.dataset.b; const val = (f) => tr.querySelector(`[data-f=${f}]`).value;
       tr.querySelector('[data-bsave]').onclick = async () => { try { await api('/api/admin/hunt-bonuses/' + id, 'PUT', { game: val('game'), bet: Number(val('bet')), win: val('win') }); toast('Saved'); loadHunts(); } catch (e) { fail(e); } };
       tr.querySelector('[data-bpin]')?.addEventListener('click', async () => { try { await api(`/api/admin/hunt-bonuses/${id}/pin`, 'POST', {}); toast('Pinned to the big wins board'); loadHunts(); } catch (e) { fail(e); } });
+      tr.querySelector('[data-bcur]')?.addEventListener('click', async () => { try { await api(`/api/admin/hunt-bonuses/${id}/current`, 'POST', {}); toast('Now playing updated'); loadHunts(); } catch (e) { fail(e); } });
       tr.querySelector('[data-bdel]').onclick = async () => { try { await api('/api/admin/hunt-bonuses/' + id, 'DELETE'); loadHunts(); } catch (e) { fail(e); } };
     });
     $('#addBonuses').onsubmit = async (e) => { e.preventDefault(); try { const r = await api(`/api/admin/hunts/${h.id}/bonuses`, 'POST', { lines: $('#bLines').value }); toast(`Added ${r.added} bonuses`); loadHunts(); } catch (err) { fail(err); } };
@@ -117,7 +131,7 @@
     const c = bt.cfg; $('#bEnabled').checked = c.enabled; $('#bPrefix').value = c.prefix; $('#bType').value = c.type; $('#bCmds').innerHTML = checks(CMDS, c.commands, 'cmd'); $('#bAnn').innerHTML = checks(ANN, c.announce, 'ann');
     $('#botWarn').innerHTML = !bt.connected ? '<div class="notice-box">Connect the Kick channel first (Channel &amp; points tab).</div>' : !bt.canWrite ? '<div class="notice-box"><b>The chat permission is missing.</b> Click “Reconnect channel” in the Channel &amp; points tab to grant it.</div>' : '';
     $('#bStatus').textContent = bt.lastError ? `Last bot error: ${bt.lastError}` : '';
-    $('#overlayList').innerHTML = [['leaderboard', 'Leaderboard (top 5)', '&count=5'], ['giveaway', 'Giveaway countdown', ''], ['winner', 'Latest winner', ''], ['hunt', 'Bonus hunt tracker', ''], ['live', 'Live status', ''], ['points', 'Top points', '&count=5']].map(([k, l, x]) => {
+    $('#overlayList').innerHTML = [['leaderboard', 'Leaderboard (top 5)', '&count=5'], ['giveaway', 'Giveaway countdown', ''], ['winner', 'Latest winner', ''], ['hunt', 'Bonus hunt tracker (with covers)', ''], ['slot', 'Now playing: current slot only', ''], ['live', 'Live status', ''], ['points', 'Top points', '&count=5']].map(([k, l, x]) => {
       const u = `${location.origin}/overlay?o=${k}${x}`; return `<div class="arow"><div><b>${l}</b><small class="mono">${esc(u)}</small></div><div class="acts"><button class="btn btn-ghost btn-sm" data-ovc="${esc(u)}">Copy link</button><a class="btn btn-ghost btn-sm" href="${esc(u)}" target="_blank" rel="noopener">Preview</a></div></div>`; }).join('');
     $$('[data-ovc]').forEach((b) => (b.onclick = () => copy(b.dataset.ovc)));
   }
