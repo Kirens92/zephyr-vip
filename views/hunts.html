@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<title>Bonus hunts and predictions | {{BRAND}}</title>
+<meta name="description" content="Live bonus hunt tracker, predictions for points and the biggest wins board.">
+</head>
+<body data-page="hunts">
+<!--#include header-->
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#chart"/></svg></div>
+      <h1 class="reveal d1">Bonus <span class="grad">hunts</span></h1>
+      <p class="reveal d2">Follow every bonus live, guess the result for points and see the biggest wins.</p>
+    </div>
+  </section>
+  <section class="section tight"><div class="container">
+    <div class="center"><div class="tabs reveal" id="huntTabs"><button data-tab="pred">Predictions</button><button data-tab="hunt">Bonus hunt</button><button data-tab="wins">Big wins</button></div></div>
+    <div data-pane="pred"><div class="cards" id="predBox"><div class="skeleton"></div></div></div>
+    <div data-pane="hunt" hidden><div id="huntBox"><div class="skeleton"></div></div></div>
+    <div data-pane="wins" hidden><div class="center" style="margin-bottom:24px"><select id="winSort" class="select" aria-label="Sort"><option value="top">Highest multiplier</option><option value="recent">Most recent</option></select></div><div class="cards" id="winBox"><div class="skeleton"></div></div></div>
+  </div></section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+</body>
+</html>

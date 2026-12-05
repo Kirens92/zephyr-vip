@@ -78,3 +78,17 @@ Every casino affiliate API is different, so sync is configured per casino (Admin
 ## Leaderboard
 
 Kick does not provide casino wagering data. Enter it in the admin panel (or connect a casino partner API through `PUT /api/admin/leaderboard`).
+
+## Feature overview (v3)
+
+- **Kick**: live status/embed, Discord/Telegram notifications, chat keyword giveaways, chat bot, channel-reward → points, supporters ranking, ban-sync blocklist, OBS overlays (`/overlay?o=leaderboard|giveaway|winner|hunt|live|points`).
+- **Community**: points shop, bonus hunts + big wins, predictions (points only, never money), VIP tiers/badges, weighted giveaway entries, referral program.
+- **Casinos**: review pages (`/casino/<id>`), weekly/monthly/custom leaderboard periods, wager sync per casino, postback conversion tracking, geo-targeting.
+- **Trust/ops**: prize-claim workflow, provable re-rolls, entry review (multi-account detection), admin accounts (owner/mod) with 2FA, audit log, backups, `/healthz`, 18+ gate, reality check, responsible-gambling page.
+
+### Setup notes
+- Optional `SECRET_KEY` encrypts stored secrets (falls back to `ADMIN_TOKEN`).
+- New OAuth scopes were added (`chat:write kicks:read channel:rewards:read`): reconnect the channel in Admin after upgrading.
+- Kick has no follower lookup or unfollow event: follows come from the `channel.followed` webhook; import existing followers in Admin.
+- Geo-targeting needs a country header from your CDN/proxy (e.g. `CF-IPCountry`).
+- Features were tested against mocked Kick/casino APIs only. Have gambling-promotion rules and GDPR reviewed for your audience.

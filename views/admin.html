@@ -15,18 +15,31 @@
 </div></header>
 <main><section><div class="wrap">
   <div class="panel" id="gate" style="max-width:460px;margin:0 auto">
-    <h3>Admin panel</h3><p>Enter the admin token (ADMIN_TOKEN from the server configuration).</p>
-    <form class="input-row" id="gateForm"><input type="password" id="tok" placeholder="Token" required autocomplete="current-password"><button class="btn btn-primary">Enter</button></form>
+    <h3>Admin panel</h3><p>Sign in with your admin account.</p>
+    <form class="form" id="acctForm">
+      <label>Username<input type="text" id="aUser" autocomplete="username" required></label>
+      <label>Password<input type="password" id="aPass" autocomplete="current-password" required></label>
+      <label id="aCodeWrap" hidden>6-digit code from your authenticator app<input type="text" id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+      <button class="btn btn-primary">Sign in</button>
+    </form>
+    <details style="margin-top:20px"><summary class="mono" style="cursor:pointer">Use the owner token instead</summary>
+      <form class="input-row" id="gateForm" style="margin-top:12px"><input type="password" id="tok" placeholder="ADMIN_TOKEN" autocomplete="off"><button class="btn btn-primary">Enter</button></form></details>
   </div>
 
   <div id="app" hidden>
     <div class="atabs" id="atabs">
       <button class="on" data-t="stats">Statistics</button>
-      <button data-t="channel">Channel &amp; points</button>
-      <button data-t="casinos">Casinos &amp; sync</button>
-      <button data-t="leaderboard">Leaderboard</button>
+      <button data-t="channel" data-owner>Channel &amp; points</button>
+      <button data-t="casinos" data-owner>Casinos &amp; sync</button>
+      <button data-t="leaderboard" data-owner>Leaderboard</button>
       <button data-t="giveaways">Giveaways</button>
+      <button data-t="claims">Claims &amp; entries</button>
+      <button data-t="hunts">Hunts &amp; wins</button>
+      <button data-t="shop">Shop &amp; rewards</button>
+      <button data-t="live" data-owner>Live &amp; bot</button>
+      <button data-t="team" data-owner>Team &amp; security</button>
     </div>
+    <p class="mono" id="whoami" style="margin:-12px 0 18px"></p>
 
     <!-- STATS -->
     <div data-pane="stats">
@@ -45,6 +58,11 @@
         <div class="panel"><h3>Casino clicks</h3><div class="rank" id="topCasinos"></div></div>
         <div class="panel"><h3>Traffic sources</h3><div class="rank" id="topRef"></div></div>
         <div class="panel"><h3>Top pages</h3><div class="rank" id="topPages"></div></div>
+      </div>
+      <div class="panel" id="convBox" style="margin-top:22px" hidden>
+        <h3>Conversions (affiliate postbacks)</h3>
+        <p>Give each casino its postback URL below. Clicks carry a click id in the <code>sub-id parameter</code> you set per casino, the casino reports registrations and deposits back, and you see which partner actually earns.</p>
+        <div id="convTable"></div>
       </div>
       <p class="mono" style="margin-top:16px">Statistics are cookieless: we do not store IP addresses, only a daily salted hash. Bots are ignored. “Unique” is the sum of unique visitors from each day.</p>
     </div>
@@ -99,6 +117,20 @@
           <label>…or a logo URL (https://)<input type="text" id="cLogo" maxlength="500"></label>
           <label>Order (lower = higher)<input type="number" id="cSort" value="0"></label>
           <label class="check-row" style="align-self:end"><input type="checkbox" id="cActive" checked> Visible on the site</label>
+          <details class="full"><summary style="cursor:pointer" class="mono">Review page, regions and tracking (optional)</summary>
+            <div class="form2" style="margin-top:12px">
+              <label>License<input type="text" id="cLicense" maxlength="120" placeholder="e.g. Curacao 8048/JAZ"></label>
+              <label>Minimum deposit<input type="text" id="cMinDep" maxlength="60" placeholder="$20"></label>
+              <label>Bonus wagering<input type="text" id="cWagering" maxlength="120" placeholder="35x bonus"></label>
+              <label>Payout speed<input type="text" id="cPayout" maxlength="80" placeholder="Crypto in minutes"></label>
+              <label>Verification (KYC)<input type="text" id="cKyc" maxlength="120" placeholder="Only on withdrawal"></label>
+              <label>Rating (0-5)<input type="number" id="cRating" min="0" max="5" step="0.1" value="0"></label>
+              <label>Pros (one per line)<textarea id="cPros" style="min-height:90px"></textarea></label>
+              <label>Cons (one per line)<textarea id="cCons" style="min-height:90px"></textarea></label>
+              <label class="full">Review text (paragraphs separated by an empty line)<textarea id="cDetails" style="min-height:130px"></textarea></label>
+              <label>Hide in these countries (ISO codes, e.g. PL, DE)<input type="text" id="cBlocked" maxlength="120"></label>
+              <label>Click id parameter for postbacks (e.g. subid)<input type="text" id="cSub" maxlength="30"></label>
+            </div></details>
           <div class="full" style="display:flex;gap:10px"><button class="btn btn-primary" id="cSave">Save casino</button><button type="button" class="btn btn-ghost" id="cCancel" hidden>Cancel editing</button></div>
         </form>
       </div>
@@ -146,6 +178,8 @@
             <label>Prize pool (USD)<input type="number" id="lbPool" min="0" value="10000"></label>
             <label>Prizes by rank<textarea id="lbPrizes" placeholder="$3,000&#10;$1,800&#10;$1,000"></textarea></label>
             <label class="check-row"><input type="checkbox" id="lbAuto"> Approve casino account links automatically (not recommended)</label>
+            <label class="check-row"><input type="checkbox" id="lbWeekly"> Also run weekly leaderboards</label>
+            <div class="form2"><label>Weekly prize pool (USD)<input type="number" id="lbWeekPool" min="0" value="0"></label><label>Weekly prizes by rank<textarea id="lbWeekPrizes" style="min-height:70px"></textarea></label></div>
             <button class="btn btn-primary">Save</button>
           </form>
         </div>
@@ -159,6 +193,18 @@
             <button class="btn btn-primary">Import</button>
           </form>
         </div>
+      </div>
+      <div class="panel" style="margin-top:22px">
+        <h3>Events (custom periods)</h3><p>A tournament with its own dates and prizes, for example “Winter Cup” from the 20th to the 27th. Casinos sync it like the monthly board.</p>
+        <form class="form2" id="perForm">
+          <label>Name<input type="text" id="perLabel" maxlength="80" required></label>
+          <label>Prize pool (USD)<input type="number" id="perPool" min="0" value="0"></label>
+          <label>Starts<input type="date" id="perStart" required></label>
+          <label>Ends<input type="date" id="perEnd" required></label>
+          <label class="full">Prizes by rank (one per line)<textarea id="perPrizes" style="min-height:70px"></textarea></label>
+          <div class="full"><button class="btn btn-primary">Create event</button></div>
+        </form>
+        <div class="alist" id="perList"></div>
       </div>
       <div class="admin-grid" style="margin-top:22px">
         <div class="panel">
@@ -185,7 +231,10 @@
             <label>Prize (e.g. $500)<input type="text" id="gPrize" maxlength="120" required></label>
             <label>Description<input type="text" id="gDesc" maxlength="500"></label>
             <label>Entries close (local time; the draw runs automatically)<input type="datetime-local" id="gEnd" required></label>
+            <div class="form2"><label>Type<select id="gKind"><option value="standard">Website giveaway</option><option value="keyword">Chat giveaway (keyword)</option></select></label>
+            <label id="gKwWrap" hidden>Keyword viewers type in chat<input type="text" id="gKw" maxlength="40" placeholder="JOIN"></label></div>
             <label class="check-row"><input type="checkbox" id="gFollow" checked> Entrants must follow the channel</label>
+            <label class="check-row"><input type="checkbox" id="gWeighted"> Weighted by VIP tier (higher tiers get more tickets, shown in the public proof)</label>
             <div class="form2"><label>Minimum points (0 = none)<input type="number" id="gPoints" min="0" value="0"></label>
             <label>Minimum wager this month, USD (0 = none)<input type="number" id="gWager" min="0" value="0"></label></div>
             <div class="mono" id="gWarn"></div>
@@ -195,9 +244,101 @@
         <div class="panel"><h3>Giveaways</h3><div class="alist" id="list"></div></div>
       </div>
     </div>
+
+    <!-- CLAIMS -->
+    <div data-pane="claims" hidden>
+      <div class="panel"><h3>Prize claims</h3><p>Winners submit where to send the prize. Unclaimed prizes expire after the claim window and can be re-rolled with a public proof.</p><div class="alist" id="claimList"></div></div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Entry review</h3><p>Entrants who share a network or joined with a brand-new account are flagged. Excluded entries are left out of the draw (only while a giveaway is open).</p>
+          <div class="input-row"><select id="entGa"></select><button class="btn btn-ghost" id="entLoad" type="button">Load</button></div><div class="alist" id="entList"></div></div>
+        <div class="panel"><h3>Blocklist</h3><p>Kick bans are added automatically. Blocked users cannot enter giveaways, shop or predictions.</p>
+          <form class="form2" id="blkForm"><label>Kick username<input type="text" id="blkName" required maxlength="40"></label><label>Reason<input type="text" id="blkWhy" maxlength="200"></label><div class="full"><button class="btn btn-primary">Block</button></div></form><div class="alist" id="blkList"></div></div>
+      </div>
+    </div>
+
+    <!-- HUNTS -->
+    <div data-pane="hunts" hidden>
+      <div class="admin-grid">
+        <div class="panel"><h3>New bonus hunt</h3>
+          <form class="form2" id="huntForm"><label>Title<input type="text" id="hTitle" maxlength="100" required></label><label>Start balance<input type="number" id="hStart" min="0" step="any" value="0"></label>
+          <label>Currency symbol<input type="text" id="hCur" maxlength="4" value="$"></label><label>Notes<input type="text" id="hNotes" maxlength="300"></label><div class="full"><button class="btn btn-primary">Start hunt</button></div></form></div>
+        <div class="panel"><h3>Hunts</h3><div class="alist" id="huntList"></div></div>
+      </div>
+      <div class="panel" id="huntManage" style="margin-top:22px" hidden></div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Big wins board</h3>
+          <form class="form2" id="winForm"><label>Game<input type="text" id="wGame" maxlength="80" required></label><label>Bet<input type="number" id="wBet" min="0" step="any" required></label><label>Win<input type="number" id="wWin" min="0" step="any" required></label>
+          <label>Date<input type="date" id="wDate"></label><label class="full">Clip link (https)<input type="text" id="wClip" maxlength="300" placeholder="https://kick.com/..."></label><div class="full"><button class="btn btn-primary">Add win</button></div></form><div class="alist" id="winList2"></div></div>
+        <div class="panel"><h3>Predictions (points only)</h3><p>Viewers guess a number. The closest guesses win points. No money is ever wagered.</p>
+          <form class="form2" id="predForm"><label class="full">Question<input type="text" id="pTitle" maxlength="140" required placeholder="What will the final balance be?"></label>
+          <label>Closes<input type="datetime-local" id="pClose" required></label><label>Unit (optional)<input type="text" id="pUnit" maxlength="12" placeholder="$"></label>
+          <label>Prizes in points, by rank<input type="text" id="pPrizes" value="500, 250, 100"></label><label>Description<input type="text" id="pDesc" maxlength="300"></label><div class="full"><button class="btn btn-primary">Create prediction</button></div></form><div class="alist" id="predList"></div></div>
+      </div>
+    </div>
+
+    <!-- SHOP -->
+    <div data-pane="shop" hidden>
+      <div class="admin-grid">
+        <div class="panel"><h3 id="shopFormTitle">Add reward</h3><p>Viewers spend points. Orders land below for you to fulfil, or refund to give the points back.</p>
+          <form class="form2" id="shopForm"><label>Name<input type="text" id="sName" maxlength="80" required></label><label>Cost (points)<input type="number" id="sCost" min="1" required></label>
+          <label class="full">Description<input type="text" id="sDesc" maxlength="300"></label><label>Stock (empty = unlimited)<input type="number" id="sStock" min="0"></label><label>Max per person (0 = unlimited)<input type="number" id="sPer" min="0" value="0"></label>
+          <label class="check-row"><input type="checkbox" id="sActive" checked> Visible in the shop</label><div class="full" style="display:flex;gap:10px"><button class="btn btn-primary" id="sSaveItem">Save reward</button><button type="button" class="btn btn-ghost" id="sCancelItem" hidden>Cancel editing</button></div></form>
+          <div class="alist" id="shopItems"></div></div>
+        <div class="panel"><h3>Orders</h3><div class="alist" id="shopOrders"></div>
+          <div id="rewardsWrap"><h3 style="margin-top:26px">Kick channel rewards to points</h3><p>When a viewer redeems a channel reward on Kick and you accept it, they get the points. One “reward title = points” per line (exact title, case-insensitive).</p>
+          <form class="form" id="rewardsForm"><textarea id="rewardsText" placeholder="Bonus 1000 = 1000"></textarea><button class="btn btn-primary">Save mapping</button></form><div class="alist" id="rewardsRecent"></div></div></div>
+      </div>
+    </div>
+
+    <!-- LIVE & BOT -->
+    <div data-pane="live" hidden>
+      <div class="panel" id="liveStatus"></div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Notifications</h3><p>Post to Discord and Telegram when you go live, a giveaway starts, winners are drawn and more. Keys are stored encrypted and never shown again.</p>
+          <form class="form" id="notifyForm">
+            <label>Discord webhook URL<input type="password" id="nDiscord" autocomplete="off" placeholder="https://discord.com/api/webhooks/..."></label>
+            <div class="form2"><label>Telegram bot token<input type="password" id="nTgToken" autocomplete="off"></label><label>Telegram chat id or @channel<input type="text" id="nTgChat"></label></div>
+            <div id="nEvents" class="check-grid"></div><div class="mono" id="nStatus"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" id="nTest">Send test</button><button type="button" class="btn btn-ghost" id="nClearD">Remove Discord</button><button type="button" class="btn btn-ghost" id="nClearT">Remove Telegram</button></div></form></div>
+        <div class="panel"><h3>Chat bot</h3><p>Answers commands in your Kick chat and announces giveaways. Needs the chat permission: reconnect the channel after updating.</p>
+          <form class="form" id="botForm"><div id="botWarn"></div>
+            <label class="check-row"><input type="checkbox" id="bEnabled"> Bot enabled</label>
+            <div class="form2"><label>Command prefix<input type="text" id="bPrefix" maxlength="1"></label><label>Send as<select id="bType"><option value="bot">Bot</option><option value="user">The streamer account</option></select></label></div>
+            <div><b class="mono">Commands</b><div id="bCmds" class="check-grid"></div></div><div><b class="mono">Announcements</b><div id="bAnn" class="check-grid"></div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" id="bTest">Send test message</button></div><div class="mono" id="bStatus"></div></form></div>
+      </div>
+      <div class="panel" style="margin-top:22px"><h3>OBS overlays</h3><p>Add each link as a Browser Source in OBS (width 600, height 400 works well). Backgrounds are transparent and update on their own.</p><div class="alist" id="overlayList"></div></div>
+    </div>
+
+    <!-- TEAM & SECURITY -->
+    <div data-pane="team" hidden>
+      <div class="admin-grid">
+        <div class="panel"><h3>Team</h3><p>Owners can change everything. Moderators manage giveaways, claims, hunts, shop, followers, points and links, but not keys, channel connection, casinos or this page.</p>
+          <form class="form2" id="teamForm"><label>Username<input type="text" id="tUser" maxlength="30" required></label><label>Password (10+ characters)<input type="password" id="tPass" autocomplete="new-password" required></label>
+          <label>Role<select id="tRole"><option value="mod">Moderator</option><option value="owner">Owner</option></select></label><div class="full"><button class="btn btn-primary">Add person</button></div></form><div class="alist" id="teamList"></div></div>
+        <div class="panel"><h3>My account</h3><div id="myAcct"></div></div>
+      </div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Safety and responsible gambling</h3>
+          <form class="form" id="safeForm"><label class="check-row"><input type="checkbox" id="saAge"> Show an 18+ confirmation to new visitors</label>
+          <div class="form2"><label>Reality check after (minutes, 0 = off)<input type="number" id="saReality" min="0" max="600"></label><label>Hide casino offers in these countries<input type="text" id="saCountries" placeholder="e.g. PL, GB"></label></div>
+          <p class="mono">Country detection needs a CDN or proxy that sends the visitor country (for example Cloudflare's CF-IPCountry header).</p>
+          <label>Help links shown to visitors (one “Label | https://link” per line)<textarea id="saLinks" style="min-height:80px"></textarea></label>
+          <div class="form2"><label>Days to claim a prize<input type="number" id="saClaim" min="1" max="60"></label><label>Backups to keep<input type="number" id="saKeep" min="3" max="90"></label></div>
+          <label class="check-row"><input type="checkbox" id="saAuto"> Automatically re-roll prizes that are not claimed in time</label><button class="btn btn-primary">Save</button></form></div>
+        <div class="panel"><h3>VIP tiers</h3><p>One per line: <code>Name, lifetime points, ticket weight</code>. Weights only matter for weighted giveaways.</p>
+          <form class="form" id="tierForm"><textarea id="tierText" style="min-height:130px"></textarea><button class="btn btn-primary">Save tiers</button></form>
+          <h3 style="margin-top:26px">Health</h3><div id="healthBox"></div></div>
+      </div>
+      <div class="admin-grid" style="margin-top:22px">
+        <div class="panel"><h3>Backups</h3><p>The database is backed up daily. Download a copy before big changes.</p><button class="btn btn-primary" id="bkNow">Back up now</button><div class="alist" id="bkList"></div></div>
+        <div class="panel"><h3>Audit log</h3><div class="alist" id="auditList"></div></div>
+      </div>
+    </div>
   </div>
 </div></section></main>
 <div class="toasts" id="toasts"></div>
 <script src="/admin.js" defer></script>
+<script src="/admin2.js" defer></script>
 </body>
 </html>

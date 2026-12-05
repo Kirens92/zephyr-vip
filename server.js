@@ -43,7 +43,8 @@ const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 // ---------- db ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
-const db = new DatabaseSync(E.DB_FILE || path.join(__dirname, 'data', 'zephyr.db'));
+const DB_FILE = E.DB_FILE || path.join(__dirname, 'data', 'zephyr.db');
+const db = new DatabaseSync(DB_FILE);
 db.exec(`
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -89,6 +90,15 @@ addColumn('oauth_states', 'kind', "TEXT NOT NULL DEFAULT 'login'");
 addColumn('giveaways', 'require_follow', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('giveaways', 'min_points', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('giveaways', 'min_wager', 'REAL NOT NULL DEFAULT 0');
+for (const [c, d] of [['kind', "TEXT NOT NULL DEFAULT 'standard'"], ['keyword', "TEXT NOT NULL DEFAULT ''"], ['weighted', 'INTEGER NOT NULL DEFAULT 0'], ['draw_version', 'INTEGER NOT NULL DEFAULT 1'],
+  ['draw_ticket', 'INTEGER'], ['claim_status', "TEXT NOT NULL DEFAULT 'none'"], ['claim_deadline', 'INTEGER'], ['claim_details', "TEXT NOT NULL DEFAULT ''"],
+  ['paid_note', "TEXT NOT NULL DEFAULT ''"], ['paid_at', 'INTEGER'], ['rerolls_json', "TEXT NOT NULL DEFAULT '[]'"], ['warned', 'INTEGER NOT NULL DEFAULT 0']]) addColumn('giveaways', c, d);
+for (const [c, d] of [['ip_hash', 'TEXT'], ['excluded', 'INTEGER NOT NULL DEFAULT 0'], ['exclude_reason', "TEXT NOT NULL DEFAULT ''"], ['source', "TEXT NOT NULL DEFAULT 'web'"]]) addColumn('entries', c, d);
+for (const [c, d] of [['license', "TEXT NOT NULL DEFAULT ''"], ['min_deposit', "TEXT NOT NULL DEFAULT ''"], ['wagering', "TEXT NOT NULL DEFAULT ''"], ['payout_speed', "TEXT NOT NULL DEFAULT ''"],
+  ['kyc', "TEXT NOT NULL DEFAULT ''"], ['rating', 'REAL NOT NULL DEFAULT 0'], ['pros', "TEXT NOT NULL DEFAULT ''"], ['cons', "TEXT NOT NULL DEFAULT ''"], ['details', "TEXT NOT NULL DEFAULT ''"],
+  ['blocked_countries', "TEXT NOT NULL DEFAULT ''"], ['sub_param', "TEXT NOT NULL DEFAULT ''"], ['postback_secret', "TEXT NOT NULL DEFAULT ''"]]) addColumn('casinos', c, d);
+addColumn('users', 'promo_optout', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'ref_code', 'TEXT');
 
 const q = (sql, ...p) => db.prepare(sql).all(...p);
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
@@ -127,49 +137,67 @@ const safeEq = (a, b) => {
 const wonThisMonth = (userId, mk) =>
   q1("SELECT id, title, drawn_at FROM giveaways WHERE winner_user_id=? AND month_key=? AND status='drawn'", userId, mk);
 
-function createGiveaway({ title, prize, description = '', endsAt, requireFollow = true, minPoints = 0, minWager = 0 }) {
+function createGiveaway({ title, prize, description = '', endsAt, requireFollow = true, minPoints = 0, minWager = 0, kind = 'standard', keyword = '', weighted = false }) {
   const seed = crypto.randomBytes(32).toString('hex');
   const r = run(
-    'INSERT INTO giveaways(title,prize,description,ends_at,created_at,seed_hash,server_seed,require_follow,min_points,min_wager) VALUES(?,?,?,?,?,?,?,?,?,?)',
-    title, prize, description, endsAt, Date.now(), sha256(seed), seed, requireFollow ? 1 : 0, Math.max(0, Math.trunc(minPoints) || 0), Math.max(0, Number(minWager) || 0));
+    'INSERT INTO giveaways(title,prize,description,ends_at,created_at,seed_hash,server_seed,require_follow,min_points,min_wager,kind,keyword,weighted) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    title, prize, description, endsAt, Date.now(), sha256(seed), seed, requireFollow ? 1 : 0, Math.max(0, Math.trunc(minPoints) || 0), Math.max(0, Number(minWager) || 0),
+    kind === 'keyword' ? 'keyword' : 'standard', kind === 'keyword' ? String(keyword).trim().toLowerCase().slice(0, 40) : '', weighted ? 1 : 0);
   return Number(r.lastInsertRowid);
 }
 
 /**
  * Provably-fair draw.
- *  1. Eligible = entrants who have NOT won another giveaway in the current month.
- *  2. Sort eligible by Kick user id (string order) -> entries_hash = SHA256(ids.join(',')).
- *  3. hmac = HMAC_SHA256(key=serverSeed, msg=`${giveawayId}:${entries_hash}`)
- *  4. index = BigInt('0x'+hmac) mod N  -> winner = eligible[index]
- * SHA256(serverSeed) was published when the giveaway was created.
+ *  1. Eligible = entrants who are not excluded/blocked and have NOT won another giveaway this month.
+ *  2. Sort eligible by Kick user id (string order).
+ *  v1: entries_hash = SHA256(ids.join(',')); index = BigInt(HMAC) mod N.
+ *  v2 (weighted): entries_hash = SHA256('id:weight' list); ticket = BigInt(HMAC) mod sum(weights); winner = first entry whose cumulative weight > ticket.
+ *  hmac = HMAC_SHA256(key=serverSeed, msg=`${giveawayId}:${entries_hash}`). SHA256(serverSeed) was published at creation.
  */
+const claimDays = () => Math.max(1, Math.min(60, Number(getSetting('claim_days', '7')) || 7));
 function drawGiveaway(id) {
-  return tx(() => {
+  const out = tx(() => {
     const g = q1('SELECT * FROM giveaways WHERE id=?', id);
     if (!g) throw httpErr(404, 'Giveaway not found');
     if (g.status !== 'open') throw httpErr(409, 'Giveaway already closed');
     const now = Date.now();
     const mk = monthKey(now);
-    const rows = q('SELECT u.id uid, u.kick_id, u.username FROM entries e JOIN users u ON u.id=e.user_id WHERE e.giveaway_id=?', id);
-    const eligible = rows.filter((r) => !wonThisMonth(r.uid, mk))
+    const rows = q('SELECT u.id uid, u.kick_id, u.username, e.excluded FROM entries e JOIN users u ON u.id=e.user_id WHERE e.giveaway_id=?', id);
+    const weighted = Boolean(g.weighted);
+    const eligible = rows.filter((r) => !r.excluded && !wonThisMonth(r.uid, mk) && !(hooks.isBlocked && hooks.isBlocked(r)))
+      .map((r) => ({ ...r, w: weighted && hooks.weightFor ? Math.max(1, Math.min(100, Math.trunc(hooks.weightFor(r)) || 1)) : 1 }))
       .sort((a, b) => (a.kick_id < b.kick_id ? -1 : a.kick_id > b.kick_id ? 1 : 0));
     if (!eligible.length) {
-      run("UPDATE giveaways SET status='cancelled', drawn_at=?, month_key=?, seed_revealed=1, note=? WHERE id=?",
-        now, mk, 'No eligible entries', id);
+      run("UPDATE giveaways SET status='cancelled', drawn_at=?, month_key=?, seed_revealed=1, note=? WHERE id=?", now, mk, 'No eligible entries', id);
       return { status: 'cancelled' };
     }
-    const entriesHash = sha256(eligible.map((r) => r.kick_id).join(','));
-    const h = hmac256(g.server_seed, `${id}:${entriesHash}`);
-    const idx = Number(BigInt('0x' + h) % BigInt(eligible.length));
+    let entriesHash, h, idx, ticket = null;
+    if (weighted) {
+      entriesHash = sha256(eligible.map((r) => `${r.kick_id}:${r.w}`).join(','));
+      h = hmac256(g.server_seed, `${id}:${entriesHash}`);
+      const total = eligible.reduce((s0, r) => s0 + r.w, 0);
+      ticket = Number(BigInt('0x' + h) % BigInt(total));
+      let acc = 0; idx = eligible.findIndex((r) => (acc += r.w) > ticket);
+    } else {
+      entriesHash = sha256(eligible.map((r) => r.kick_id).join(','));
+      h = hmac256(g.server_seed, `${id}:${entriesHash}`);
+      idx = Number(BigInt('0x' + h) % BigInt(eligible.length));
+    }
     const w = eligible[idx];
-    run(`UPDATE giveaways SET status='drawn', drawn_at=?, month_key=?, winner_user_id=?, entries_json=?,
-         entries_hash=?, draw_hmac=?, draw_index=?, seed_revealed=1 WHERE id=?`,
-      now, mk, w.uid, JSON.stringify(eligible.map((r) => ({ k: r.kick_id, u: r.username }))), entriesHash, h, idx, id);
+    run(`UPDATE giveaways SET status='drawn', drawn_at=?, month_key=?, winner_user_id=?, entries_json=?, entries_hash=?, draw_hmac=?, draw_index=?, draw_ticket=?, draw_version=?,
+         claim_status='pending', claim_deadline=?, seed_revealed=1 WHERE id=?`,
+    now, mk, w.uid, JSON.stringify(eligible.map((r) => ({ k: r.kick_id, u: r.username, w: r.w }))), entriesHash, h, idx, ticket, weighted ? 2 : 1, now + claimDays() * 86400000, id);
     return { status: 'drawn', winner: w.username };
   });
+  setImmediate(() => hooks.emit('draw', id, out));
+  return out;
 }
 
 function httpErr(status, message, code) { return Object.assign(new Error(message), { status, code }); }
+
+const hooks = { listeners: {} };
+hooks.on = (name, fn) => { (hooks.listeners[name] ||= []).push(fn); };
+hooks.emit = (name, ...args) => { for (const fn of hooks.listeners[name] || []) { try { const r = fn(...args); if (r && typeof r.catch === 'function') r.catch((e) => console.error(`[${name}]`, e.message)); } catch (e) { console.error(`[${name}]`, e.message); } } };
 
 // ---------- http helpers ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -177,7 +205,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 const SEC_HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://id.kick.com",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src https://player.kick.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://id.kick.com",
   ...(SECURE_COOKIE ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
 function send(res, status, body, headers = {}) {
@@ -218,9 +246,15 @@ function currentUser(req) {
   return q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now()) || null;
 }
 function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Please sign in with Kick', 'AUTH_REQUIRED'); return u; }
-function requireAdmin(req) {
+function clientIp(req) { return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim(); }
+/** level 'owner' (default, safe) or 'mod'. The env ADMIN_TOKEN is always an owner (break-glass). */
+function requireAdmin(req, level = 'owner') {
   const t = req.headers['x-admin-token'] || '';
-  if (!t || !safeEq(t, ADMIN_TOKEN)) throw httpErr(401, 'Unauthorized');
+  if (t && safeEq(t, ADMIN_TOKEN)) { req.admin = { name: 'owner (token)', role: 'owner', via: 'token' }; return req.admin; }
+  const a = hooks.adminSession ? hooks.adminSession(req) : null;
+  if (!a) throw httpErr(401, 'Unauthorized');
+  if (level === 'owner' && a.role !== 'owner') throw httpErr(403, 'This action needs the owner role', 'FORBIDDEN');
+  req.admin = a; return a;
 }
 function csrfCheck(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
@@ -232,7 +266,7 @@ function csrfCheck(req) {
 }
 const buckets = new Map();
 function rateLimit(req, key, max, windowMs) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+  const ip = clientIp(req);
   const k = `${key}:${ip}`, now = Date.now();
   const b = buckets.get(k) || { n: 0, t: now + windowMs };
   if (now > b.t) { b.n = 0; b.t = now + windowMs; }
@@ -248,7 +282,7 @@ function newSession(userId) {
 }
 function upsertUser(kickId, username, avatar) {
   run(`INSERT INTO users(kick_id,username,avatar,created_at) VALUES(?,?,?,?)
-       ON CONFLICT(kick_id) DO UPDATE SET username=excluded.username, avatar=excluded.avatar`,
+       ON CONFLICT(kick_id) DO UPDATE SET username=excluded.username, avatar=COALESCE(excluded.avatar, users.avatar)`,
     String(kickId), username, avatar || null, Date.now());
   return q1('SELECT * FROM users WHERE kick_id=?', String(kickId));
 }
@@ -263,13 +297,13 @@ function serializeGiveaway(g, me, mk) {
     endsAt: g.ends_at, drawnAt: g.drawn_at, entries, seedHash: g.seed_hash,
     winner: pubUser(winner),
     joined: me ? Boolean(q1('SELECT 1 x FROM entries WHERE giveaway_id=? AND user_id=?', g.id, me.id)) : false,
+    kind: g.kind, keyword: g.kind === 'keyword' ? g.keyword : '', weighted: Boolean(g.weighted),
     requirements: { follow: Boolean(g.require_follow), minPoints: g.min_points, minWager: g.min_wager },
     checks: me && g.status === 'open' && hooks.entryStatus ? hooks.entryStatus(me, g) : undefined,
   };
 }
 
 // ---------- routes ----------
-const hooks = {};
 const routes = [];
 const route = (method, re, fn) => routes.push({ method, re, fn });
 
@@ -311,10 +345,13 @@ route('POST', /^\/api\/giveaways\/(\d+)\/join$/, (req, res, m) => {
     const won = wonThisMonth(me.id, mk);
     if (won) throw httpErr(403, `You already won this month (${won.title}). You can enter again next month.`, 'ALREADY_WON_THIS_MONTH');
     if (q1('SELECT 1 x FROM entries WHERE giveaway_id=? AND user_id=?', id, me.id)) throw httpErr(409, 'You have already entered', 'ALREADY_JOINED');
+    if (g.kind === 'keyword') throw httpErr(409, `This is a chat giveaway. Type "${g.keyword}" in the stream chat to enter.`, 'CHAT_ONLY');
+    if (hooks.isBlocked && hooks.isBlocked(me)) throw httpErr(403, 'You are not eligible for giveaways on this channel.', 'BLOCKED');
     if (hooks.entryCheck) hooks.entryCheck(me, g);
-    run('INSERT INTO entries(giveaway_id,user_id,created_at) VALUES(?,?,?)', id, me.id, Date.now());
+    run('INSERT INTO entries(giveaway_id,user_id,created_at,ip_hash,source) VALUES(?,?,?,?,?)', id, me.id, Date.now(), sha256(`${clientIp(req)}|${g.seed_hash}`).slice(0, 16), 'web');
     return q1('SELECT COUNT(*) c FROM entries WHERE giveaway_id=?', id).c;
   });
+  setImmediate(() => hooks.emit('join', me, id));
   sendJson(res, 200, { ok: true, entries: result });
 });
 
@@ -347,7 +384,9 @@ route('GET', /^\/api\/giveaways\/(\d+)\/proof$/, (req, res, m) => {
   sendJson(res, 200, {
     ...base, drawnAt: g.drawn_at, month: g.month_key, note: g.note, serverSeed: g.server_seed,
     entries: g.entries_json ? JSON.parse(g.entries_json) : [], entriesHash: g.entries_hash,
-    hmac: g.draw_hmac, index: g.draw_index, winner: winner && { username: winner.username, kickId: winner.kick_id },
+    hmac: g.draw_hmac, index: g.draw_index, version: g.draw_version || 1, ticket: g.draw_ticket, rerolls: JSON.parse(g.rerolls_json || '[]'),
+    winner: winner && { username: winner.username, kickId: winner.kick_id },
+    drawWinner: g.entries_json && g.draw_index != null ? (() => { const e = JSON.parse(g.entries_json)[g.draw_index]; return e && { username: e.u, kickId: e.k }; })() : null,
   });
 });
 
@@ -387,9 +426,11 @@ route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
     const k = info?.data?.[0];
     if (!k?.user_id || !k?.name) throw new Error('no user');
     const avatar = typeof k.profile_picture === 'string' && k.profile_picture.startsWith('https://') ? k.profile_picture : null;
+    const isNew = !q1('SELECT 1 x FROM users WHERE kick_id=?', String(k.user_id));
     const user = upsertUser(k.user_id, k.name, avatar);
     const sid = newSession(user.id);
-    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': cookie('sid', sid, SESSION_TTL / 1000) });
+    const extra = hooks.afterLogin ? hooks.afterLogin(req, user, isNew) : [];
+    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
   } catch (e) {
     console.error('[kick oauth]', e.message);
     send(res, 302, '', { Location: '/?login=error' });
@@ -402,7 +443,8 @@ route('POST', /^\/auth\/dev-login$/, async (req, res) => {
   if (!/^[A-Za-z0-9_]{2,25}$/.test(username || '')) throw httpErr(400, 'Invalid username');
   const existing = q1('SELECT * FROM users WHERE lower(username)=lower(?)', username);
   const user = existing || upsertUser('dev-' + username.toLowerCase(), username, null);
-  sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie('sid', newSession(user.id), SESSION_TTL / 1000) });
+  const extra = hooks.afterLogin ? hooks.afterLogin(req, user, !existing) : [];
+  sendJson(res, 200, { ok: true }, { 'Set-Cookie': [cookie('sid', newSession(user.id), SESSION_TTL / 1000), ...extra] });
 });
 
 route('POST', /^\/auth\/logout$/, (req, res) => {
@@ -413,25 +455,28 @@ route('POST', /^\/auth\/logout$/, (req, res) => {
 
 // ----- admin -----
 route('GET', /^\/api\/admin\/giveaways$/, (req, res) => {
-  requireAdmin(req);
+  requireAdmin(req, 'mod');
   const rows = q('SELECT * FROM giveaways ORDER BY id DESC LIMIT 100');
   sendJson(res, 200, { giveaways: rows.map((g) => ({ ...serializeGiveaway(g, null), serverSeed: g.status === 'open' ? undefined : g.server_seed, note: g.note })) });
 });
 route('POST', /^\/api\/admin\/giveaways$/, async (req, res) => {
-  requireAdmin(req);
+  requireAdmin(req, 'mod');
   const b = await readJson(req);
   const title = String(b.title || '').trim().slice(0, 120), prize = String(b.prize || '').trim().slice(0, 120);
   const description = String(b.description || '').trim().slice(0, 500);
   const endsAt = Number(b.endsAt);
   if (!title || !prize) throw httpErr(400, 'Title and prize are required');
   if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 10000) throw httpErr(400, 'End date must be in the future');
-  sendJson(res, 201, { id: createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0 }) });
+  if (b.kind === 'keyword' && !/^[\p{L}\p{N}!_\-]{2,40}$/u.test(String(b.keyword || '').trim())) throw httpErr(400, 'Enter a keyword of 2-40 letters or numbers');
+  const newId = createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0, kind: b.kind === 'keyword' ? 'keyword' : 'standard', keyword: String(b.keyword || ''), weighted: Boolean(b.weighted) });
+  setImmediate(() => hooks.emit('giveaway:new', newId));
+  sendJson(res, 201, { id: newId });
 });
 route('POST', /^\/api\/admin\/giveaways\/(\d+)\/draw$/, (req, res, m) => {
-  requireAdmin(req); sendJson(res, 200, drawGiveaway(Number(m[1])));
+  requireAdmin(req, 'mod'); sendJson(res, 200, drawGiveaway(Number(m[1])));
 });
 route('POST', /^\/api\/admin\/giveaways\/(\d+)\/cancel$/, (req, res, m) => {
-  requireAdmin(req);
+  requireAdmin(req, 'mod');
   const r = run("UPDATE giveaways SET status='cancelled', seed_revealed=1, drawn_at=?, note='Cancelled by admin' WHERE id=? AND status='open'", Date.now(), Number(m[1]));
   if (!r.changes) throw httpErr(409, 'Cannot cancel this giveaway');
   sendJson(res, 200, { ok: true });
@@ -441,7 +486,7 @@ route('POST', /^\/api\/admin\/giveaways\/(\d+)\/cancel$/, (req, res, m) => {
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (ms) => dayFmt.format(new Date(ms));
 const BOT_RE = /bot|crawl|spider|slurp|headless|preview|curl|wget|python-requests|monitor|facebookexternalhit/i;
-const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/verify', '/terms', '/privacy']);
+const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/hunts', '/shop', '/community', '/responsible-gambling', '/casino', '/verify', '/terms', '/privacy']);
 
 // Privacy-friendly visitor id: salted daily hash of IP+UA. Raw IP is never stored.
 function visitorId(req) {
@@ -451,8 +496,26 @@ function visitorId(req) {
 const isBot = (req) => !req.headers['user-agent'] || BOT_RE.test(req.headers['user-agent']);
 function logEvent(req, type, refId, pagePath, referrer) {
   const now = Date.now();
-  run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer) VALUES(?,?,?,?,?,?,?)',
-    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null);
+  return Number(run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer) VALUES(?,?,?,?,?,?,?)',
+    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null).lastInsertRowid);
+}
+
+// ---------- geo + responsible-gambling gating for casino promotions ----------
+function countryOf(req) {
+  for (const h of ['cf-ipcountry', 'x-vercel-ip-country', 'cloudfront-viewer-country', 'x-country-code', 'x-geo-country']) {
+    const v = String(req.headers[h] || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(v) && v !== 'XX' && v !== 'T1') return v;
+  }
+  return '';
+}
+const csvCodes = (v) => String(v || '').toUpperCase().split(/[\s,;]+/).filter((x) => /^[A-Z]{2}$/.test(x));
+/** Returns 'optout' | 'region' | null. Country comes from a CDN/proxy header (e.g. Cloudflare CF-IPCountry). */
+function promoBlock(req, user, casino) {
+  if (user && user.promo_optout) return 'optout';
+  const cc = countryOf(req);
+  if (cc && csvCodes(getSetting('restricted_countries', '')).includes(cc)) return 'region';
+  if (casino && cc && csvCodes(casino.blocked_countries).includes(cc)) return 'region';
+  return null;
 }
 
 function cleanCasino(b) {
@@ -467,13 +530,18 @@ function cleanCasino(b) {
   return {
     name, url, logo, bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
     description: String(b.description || '').trim().slice(0, 300), sort: Math.trunc(Number(b.sort)) || 0, active: b.active === false || b.active === 0 ? 0 : 1,
+    license: String(b.license || '').trim().slice(0, 120), min_deposit: String(b.minDeposit ?? b.min_deposit ?? '').trim().slice(0, 60), wagering: String(b.wagering || '').trim().slice(0, 120),
+    payout_speed: String(b.payoutSpeed ?? b.payout_speed ?? '').trim().slice(0, 80), kyc: String(b.kyc || '').trim().slice(0, 120),
+    rating: Math.min(5, Math.max(0, Math.round((Number(b.rating) || 0) * 10) / 10)), pros: String(b.pros || '').trim().slice(0, 1000), cons: String(b.cons || '').trim().slice(0, 1000),
+    details: String(b.details || '').trim().slice(0, 6000), blocked_countries: csvCodes(b.blockedCountries ?? b.blocked_countries).join(','),
+    sub_param: /^[A-Za-z0-9_\-]{0,30}$/.test(String(b.subParam ?? b.sub_param ?? '').trim()) ? String(b.subParam ?? b.sub_param ?? '').trim() : '',
   };
 }
 
 route('POST', /^\/api\/track$/, async (req, res) => {
   rateLimit(req, 'track', 120, 60000);
   const b = await readJson(req, 4096);
-  const p = String(b.path || '').replace(/^\/verify\/\d+$/, '/verify').replace(/(.)\/$/, '$1');
+  const p = String(b.path || '').replace(/^\/verify\/\d+$/, '/verify').replace(/^\/casino\/\d+$/, '/casino').replace(/(.)\/$/, '$1');
   if (!isBot(req) && TRACK_PATHS.has(p)) {
     let ref = '';
     try { const h = new URL(String(b.referrer || '')).host; if (h && h !== new URL(BASE_URL).host) ref = h.slice(0, 80); } catch { /* none */ }
@@ -483,16 +551,28 @@ route('POST', /^\/api\/track$/, async (req, res) => {
 });
 
 route('GET', /^\/api\/casinos$/, (req, res) => {
-  const rows = q('SELECT id,name,logo,bonus,code,description FROM casinos WHERE active=1 ORDER BY sort ASC, id ASC');
-  sendJson(res, 200, { casinos: rows });
+  const me = currentUser(req);
+  const global = promoBlock(req, me, null);
+  const rows = global ? [] : q('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,payout_speed,blocked_countries FROM casinos WHERE active=1 ORDER BY sort ASC, id ASC')
+    .filter((c) => !promoBlock(req, me, c)).map(({ blocked_countries, ...c }) => c);
+  sendJson(res, 200, { casinos: rows, blocked: global, country: countryOf(req) });
 });
-
-// click tracker + redirect (keeps the raw reflink out of the page source)
+route('GET', /^\/api\/casinos\/(\d+)$/, (req, res, m) => {
+  const c = q1('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,wagering,payout_speed,kyc,pros,cons,details,blocked_countries FROM casinos WHERE id=? AND active=1', Number(m[1]));
+  if (!c) throw httpErr(404, 'Casino not found');
+  const blocked = promoBlock(req, currentUser(req), c);
+  if (blocked) return sendJson(res, 200, { blocked });
+  const { blocked_countries, ...pub } = c;
+  sendJson(res, 200, { casino: { ...pub, pros: pub.pros.split('\n').filter(Boolean), cons: pub.cons.split('\n').filter(Boolean) } });
+});
 function handleGo(req, res, id) {
-  const c = q1('SELECT url FROM casinos WHERE id=? AND active=1', id);
+  const c = q1('SELECT url, blocked_countries, sub_param FROM casinos WHERE id=? AND active=1', id);
   if (!c) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
-  if (!isBot(req)) logEvent(req, 'click', id, null, null);
-  send(res, 302, '', { Location: c.url, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+  if (promoBlock(req, currentUser(req), c)) return send(res, 302, '', { Location: '/partners?blocked=1', 'Cache-Control': 'no-store' });
+  const clickId = isBot(req) ? null : logEvent(req, 'click', id, null, null);
+  let dest = c.url;
+  if (c.sub_param && clickId) { try { const u = new URL(c.url); u.searchParams.set(c.sub_param, String(clickId)); dest = u.toString(); } catch { /* keep plain url */ } }
+  send(res, 302, '', { Location: dest, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
 }
 
 // ----- admin: casinos -----
@@ -508,15 +588,16 @@ route('GET', /^\/api\/admin\/casinos$/, (req, res) => {
 route('POST', /^\/api\/admin\/casinos$/, async (req, res) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run('INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Date.now());
+  const r = run(`INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at,license,min_deposit,wagering,payout_speed,kyc,rating,pros,cons,details,blocked_countries,sub_param,postback_secret)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Date.now(), c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, rnd(18));
   sendJson(res, 201, { id: Number(r.lastInsertRowid) });
 });
 route('PUT', /^\/api\/admin\/casinos\/(\d+)$/, async (req, res, m) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run('UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=? WHERE id=?',
-    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Number(m[1]));
+  const r = run(`UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=?,license=?,min_deposit=?,wagering=?,payout_speed=?,kyc=?,rating=?,pros=?,cons=?,details=?,blocked_countries=?,sub_param=? WHERE id=?`,
+    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, Number(m[1]));
   if (!r.changes) throw httpErr(404, 'Not found');
   sendJson(res, 200, { ok: true });
 });
@@ -545,7 +626,7 @@ route('POST', /^\/api\/admin\/upload$/, async (req, res) => {
 
 // ----- admin: analytics -----
 route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
-  requireAdmin(req);
+  requireAdmin(req, 'mod');
   const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30));
   const now = Date.now();
   const since = dayKey(now - (days - 1) * 86400000);
@@ -578,18 +659,22 @@ route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
 // ---------- feature modules ----------
 const ctx = {
   db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit,
-  monthKey, monthEndsAt, dayKey, sha256, rnd, safeEq, upsertUser, addColumn, wonThisMonth, hooks,
-  env: { PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
+  monthKey, monthEndsAt, dayKey, sha256, rnd, safeEq, upsertUser, addColumn, wonThisMonth, hooks, DB_FILE, clientIp, parseCookies, cookie, countryOf, promoBlock, csvCodes, createGiveaway, drawGiveaway, logEvent, isBot, MIME,
+  env: { BRAND, PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
 };
 require('./lib/kick').install(ctx);
 require('./lib/casino').install(ctx);
+require('./lib/live').install(ctx);
+require('./lib/engage').install(ctx);
+require('./lib/prizes').install(ctx);
+require('./lib/trust').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
 const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
-  '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
+  '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
 };
 const tplCache = new Map();
 function renderPage(name) {
@@ -602,7 +687,7 @@ function renderPage(name) {
 }
 function serveStatic(req, res, pathname) {
   const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
-  const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : null);
+  const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : /^\/casino\/\d+$/.test(clean) ? 'casino' : null);
   if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
   const full = path.normalize(path.join(PUB, clean.slice(1)));
   if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
@@ -624,31 +709,41 @@ function renderPage404() {
   return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Page not found.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Back to home</a></div></div></section></main>`);
 }
 
+const isAdminWrite = (req, p) => req.admin && req.method !== 'GET' && p.startsWith('/api/admin/');
 const server = http.createServer(async (req, res) => {
+  let pathname = '';
   try {
     const url = new URL(req.url, BASE_URL);
+    pathname = url.pathname;
     let gm;
-    if (req.method === 'GET' && (gm = url.pathname.match(/^\/go\/(\d+)$/))) return handleGo(req, res, Number(gm[1]));
-    if (req.method === 'GET' && (gm = url.pathname.match(/^\/uploads\/([a-f0-9]{16,}\.(png|jpg|webp))$/))) {
+    if (req.method === 'GET' && pathname === '/healthz') { q1('SELECT 1 x'); return sendJson(res, 200, { ok: true }); }
+    if (req.method === 'GET' && (gm = pathname.match(/^\/go\/(\d+)$/))) return handleGo(req, res, Number(gm[1]));
+    if (req.method === 'GET' && (gm = pathname.match(/^\/r\/([A-Za-z0-9]{4,20})$/)) && hooks.referral) return hooks.referral(req, res, gm[1]);
+    if (req.method === 'GET' && (gm = pathname.match(/^\/uploads\/([a-f0-9]{16,}\.(png|jpg|webp))$/))) {
       const f = path.join(__dirname, 'data', 'uploads', gm[1]);
       if (!fs.existsSync(f)) return send(res, 404, 'Not found');
       return send(res, 200, fs.readFileSync(f), { 'Content-Type': MIME['.' + gm[2]], 'Cache-Control': 'public, max-age=86400' });
     }
-    if (req.method === 'POST' && url.pathname === '/webhooks/kick' && hooks.webhook) return await hooks.webhook(req, res);
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
+    if (req.method === 'POST' && pathname === '/webhooks/kick' && hooks.webhook) return await hooks.webhook(req, res);
+    if (pathname.startsWith('/postback/')) { // casino server-to-server callbacks: authenticated by a per-casino secret, no browser origin
+      for (const r of routes) { if (r.method !== req.method) continue; const m = pathname.match(r.re); if (m) return await r.fn(req, res, m, url); }
+      return sendJson(res, 404, { error: 'Not found' });
+    }
+    if (pathname.startsWith('/api/') || pathname.startsWith('/auth/')) {
       csrfCheck(req);
       for (const r of routes) {
         if (r.method !== req.method) continue;
-        const m = url.pathname.match(r.re);
-        if (m) return await r.fn(req, res, m, url);
+        const m = pathname.match(r.re);
+        if (m) { await r.fn(req, res, m, url); if (isAdminWrite(req, pathname) && hooks.audit) hooks.audit(req, pathname, res.statusCode); return; }
       }
       return sendJson(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-    serveStatic(req, res, url.pathname);
+    serveStatic(req, res, pathname);
   } catch (e) {
     const status = e.status || 500;
     if (status === 500) console.error(e);
+    if (isAdminWrite(req, pathname) && hooks.audit) { try { hooks.audit(req, pathname, status); } catch { /* ignore */ } }
     if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Server error' : e.message, code: e.code });
   }
 });

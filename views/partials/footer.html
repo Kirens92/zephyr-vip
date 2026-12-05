@@ -6,14 +6,25 @@
         <a href="/" class="brand"><img src="/logo.svg" alt="" width="32" height="32"><span data-brand>{{BRAND}}</span><i>.VIP</i></a>
         <p>Monthly leaderboard, giveaways and draws you can verify yourself.</p>
       </div>
-      <div><h4>Site</h4><a href="/leaderboard">Leaderboard</a><a href="/giveaways">Giveaways</a><a href="/partners">Partners</a><a href="/winners">Winners</a></div>
-      <div><h4>Trust</h4><a href="/fair-play">Fair Play</a><a href="/verify">Draw verification</a><a href="/faq">FAQ</a></div>
+      <div><h4>Site</h4><a href="/leaderboard">Leaderboard</a><a href="/giveaways">Giveaways</a><a href="/hunts">Bonus hunts</a><a href="/partners">Partners</a><a href="/winners">Winners</a><a href="/community">Community</a><a href="/shop">Points shop</a></div>
+      <div><h4>Trust</h4><a href="/fair-play">Fair Play</a><a href="/verify">Draw verification</a><a href="/responsible-gambling">Responsible gambling</a><a href="/faq">FAQ</a></div>
       <div><h4>Legal</h4><a href="/terms">Giveaway terms</a><a href="/privacy">Privacy policy</a></div>
     </div>
     <div class="foot-bottom"><span>© <span id="yr"></span> <span data-brand>{{BRAND}}</span>. All rights reserved.</span><span>Built with Kick sign-in</span></div>
     <p class="fine"><span class="age">18+</span>Gambling content is intended for adults only. Gambling involves the risk of losing money and can be addictive. Please play responsibly. This site contains affiliate links and is not affiliated with or endorsed by Kick.com.</p>
   </div>
 </footer>
+<dialog id="ageDlg" class="gate">
+  <h3>Are you 18 or older?</h3>
+  <p>This site contains gambling-related content and is only for adults. Please confirm your age to continue.</p>
+  <div class="gate-actions"><button class="btn btn-primary" id="ageYes" type="button">Yes, I am 18 or older</button><button class="btn btn-glass" id="ageNo" type="button">No, take me away</button></div>
+</dialog>
+<dialog id="realityDlg" class="gate">
+  <h3>Reality check</h3>
+  <p>You have been on this site for about <b id="realityMin">60</b> minutes. Gambling should be entertainment, never a way to make money. Consider taking a break.</p>
+  <div class="help-links" data-help-links></div>
+  <div class="gate-actions"><button class="btn btn-primary" id="realityOk" type="button">Continue</button><a class="btn btn-glass" href="/responsible-gambling">Responsible gambling tools</a></div>
+</dialog>
 <dialog id="devDlg">
   <form method="dialog" id="devForm">
     <h3>Test sign-in</h3><p>Developer mode: Kick OAuth is not configured. Enter any username.</p>
