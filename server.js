@@ -773,9 +773,9 @@ function seedDemo() {
 }
 seedDemo();
 if (!PROD && !q1('SELECT COUNT(*) c FROM casinos').c) {
-  [['Royal Spin', '/img/demo-1.svg', '200% up to $1,000 + 100 FS', 'ZEPHYR', 'Fast payouts and thousands of slots.'],
-   ['Lucky Orbit', '/img/demo-2.svg', '$50 no-deposit bonus', 'ORBIT50', 'Crypto casino with instant deposits.'],
-   ['Nordic Vegas', '/img/demo-3.svg', '100 free spins', 'NORD100', 'Big selection of live games and tournaments.']]
+  [['Royal Spin', '/img/casino-royal-spin.png', '200% up to $1,000 + 100 FS', 'ZEPHYR', 'Fast payouts and thousands of slots.'],
+   ['Lucky Orbit', '/img/casino-lucky-orbit.png', '$50 no-deposit bonus', 'ORBIT50', 'Crypto casino with instant deposits.'],
+   ['Nordic Vegas', '/img/casino-nordic-vegas.png', '100 free spins', 'NORD100', 'Big selection of live games and tournaments.']]
     .forEach(([n, l, b, c, d], i) => run('INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at) VALUES(?,?,?,?,?,?,?,1,?)',
       n, l, 'https://example.com/?ref=demo' + (i + 1), b, c, d, i, Date.now()));
 }

@@ -95,3 +95,8 @@ Kick does not provide casino wagering data. Enter it in the admin panel (or conn
 
 ### Slot covers and the "now playing" overlay
 Admin → Hunts has a Providers and Slots catalog (logo, cover, RTP, volatility, max win). Hunt entries are matched to a slot by name; without a cover an original generated one is shown. The hunt page shows the current slot, the next slots and covers in the table. Overlays: `/overlay?o=hunt` (full tracker with covers) and `/overlay?o=slot` (current slot only). The first unopened bonus counts as "now playing" unless you pick another with "Set as now playing".
+
+
+### Raster artwork
+
+The visual system includes original local PNG artwork under `public/img/`: the home hero composition, shared page-hero atmosphere, Bonus Hunt slot covers, provider marks, partner marks and a slot fallback. The demo seed uses these local assets, so the site does not depend on third-party artwork URLs for its sample content. Uploaded casino and slot artwork still accepts PNG, JPG and WEBP through Admin.
