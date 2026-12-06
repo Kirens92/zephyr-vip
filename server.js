@@ -779,6 +779,9 @@ if (!PROD && !q1('SELECT COUNT(*) c FROM casinos').c) {
     .forEach(([n, l, b, c, d], i) => run('INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at) VALUES(?,?,?,?,?,?,?,1,?)',
       n, l, 'https://example.com/?ref=demo' + (i + 1), b, c, d, i, Date.now()));
 }
+if (!PROD) {
+  [['Royal Spin', '/img/casino-royal-spin.png'], ['Lucky Orbit', '/img/casino-lucky-orbit.png'], ['Nordic Vegas', '/img/casino-nordic-vegas.png']].forEach(([name, logo]) => run('UPDATE casinos SET logo=? WHERE name=? AND (logo IS NULL OR logo=\'\' OR logo LIKE \'/img/demo-%\')', logo, name));
+}
 
 if (hooks.seedDemo) hooks.seedDemo();
 
