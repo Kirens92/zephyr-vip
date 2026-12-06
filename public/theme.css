@@ -107,3 +107,5 @@ body { background: radial-gradient(900px 520px at 85% -8%, rgba(110, 40, 220, .2
   .closer { padding: 32px 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+
+.brand img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
