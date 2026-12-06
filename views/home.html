@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <!--#include head-->
+<link rel="preload" as="image" href="/img/hero-bg.webp" media="(min-width: 901px)" fetchpriority="high">
 <title>{{BRAND}} | Monthly leaderboard and verifiable giveaways</title>
 <meta name="description" content="Monthly wager leaderboard and Kick giveaways. Every draw publishes its seed hash first, so you can recompute the winner yourself.">
 </head>
@@ -19,6 +20,11 @@
           <a class="btn btn-glass btn-lg" href="/fair-play">How the draw works</a>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="ledger-wrap">
+    <div class="container">
       <aside class="ledger reveal d2" aria-label="Current standings">
         <div class="ledger-pool"><span class="k">Monthly prize pool</span><b class="gold" id="pool" data-count-money>$0</b></div>
         <div class="ledger-body">
