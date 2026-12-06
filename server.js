@@ -682,6 +682,7 @@ function renderPage(name) {
   let html = fs.readFileSync(path.join(VIEWS, `${name}.html`), 'utf8');
   html = html.replace(/<!--#include ([a-z-]+)-->/g, (m, n) => fs.readFileSync(path.join(VIEWS, 'partials', `${n}.html`), 'utf8'));
   html = html.replace(/\{\{BRAND\}\}/g, BRAND.replace(/[<>&"']/g, ''));
+  html = html.replace(/\{\{BRAND_HTML\}\}/g, (() => { const b = BRAND.replace(/[<>&"']/g, ''); const m = /^(.*?)(hub)$/i.exec(b); return m && m[1] ? `${m[1]}<em>${m[2]}</em>` : b; })());
   if (PROD) tplCache.set(name, html);
   return html;
 }
