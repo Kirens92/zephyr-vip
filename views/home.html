@@ -40,17 +40,17 @@
     </div>
   </section>
 
-  <section class="section">
-    <div class="container split">
-      <div class="reveal">
+  <section class="section tight">
+    <div class="container two">
+      <div class="panel reveal">
         <p class="kicker">Open now</p>
-        <h2 class="h-sec">Next draw</h2>
-        <div id="featGa"><div class="skeleton" style="height:230px"></div></div>
+        <h2>Next draw</h2>
+        <div id="featGa"><div class="skeleton" style="height:120px"></div></div>
       </div>
-      <div class="reveal d1">
+      <div class="panel reveal d1">
         <p class="kicker">Partners</p>
-        <h2 class="h-sec">Codes and bonuses</h2>
-        <p class="muted">Sign up through our link, enter the code and claim the offer. Terms and eligibility differ per partner and are listed on each card.</p>
+        <h2>Codes and bonuses</h2>
+        <p>Sign up through our link, enter the code and claim the offer. Terms and eligibility differ per partner and are listed on each card.</p>
         <div class="logo-row" id="miniCasinos"></div>
         <a class="link-arrow" href="/partners">All partners <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
       </div>
@@ -58,21 +58,28 @@
   </section>
 
   <section class="section">
-    <div class="container split">
+    <div class="container fair">
       <div class="reveal">
         <p class="kicker">Provably fair</p>
         <h2 class="h-sec">What happens in a draw</h2>
         <ol class="draw-steps">
-          <li><b>Seed locked.</b> When a giveaway is created we publish <code>SHA-256(seed)</code>. We cannot change the seed afterwards without the hash changing.</li>
+          <li><b>Seed locked.</b> When a giveaway is created we publish <code>SHA-256(seed)</code>. The seed cannot change afterwards without the hash changing.</li>
           <li><b>Entries fixed.</b> At draw time eligible entrants are sorted by Kick ID and hashed into a single value.</li>
           <li><b>Winner computed.</b> <code>HMAC-SHA256(seed, id:entries_hash)</code> modulo the number of entrants picks the winner.</li>
           <li><b>Seed revealed.</b> The seed goes public and <a href="/verify">the verify page</a> repeats every step in your browser.</li>
         </ol>
-        <p class="muted small">One win per calendar month. Anyone who has already won that month cannot enter or win again.</p>
+        <p class="small">One win per calendar month. Anyone who has already won that month cannot enter or win again.</p>
       </div>
-      <div class="reveal d1">
-        <p class="kicker">Latest seed hash</p>
-        <div class="hash-demo" id="hashDemo">SHA-256(seed) = …</div>
+      <div class="panel calc reveal d1">
+        <p class="kicker">Try it yourself</p>
+        <h3>See how a hash locks a seed</h3>
+        <p>Change a single character and the whole hash changes. That is why a published hash cannot be quietly swapped for a different seed.</p>
+        <label for="calcIn">Example seed</label>
+        <input id="calcIn" type="text" value="example-seed-001" spellcheck="false" autocomplete="off" maxlength="80">
+        <label>SHA-256</label>
+        <div class="hash-demo" id="calcOut">…</div>
+        <label>Latest published hash</label>
+        <div class="hash-demo" id="hashDemo">No draw yet. The first hash is published when a giveaway is created.</div>
         <a class="link-arrow" href="/fair-play">Full method <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
       </div>
     </div>
@@ -81,8 +88,7 @@
   <section class="section tight">
     <div class="container">
       <div class="closer reveal">
-        <h2>Sign in with Kick, then pick a draw.</h2>
-        <p>We only see your public profile. No passwords, no forms.</p>
+        <div><h2>Sign in with Kick, then pick a draw.</h2><p>We only see your public profile. No passwords, no forms.</p></div>
         <div class="cta"><a class="btn btn-primary btn-lg" href="/giveaways">Open giveaways</a><a class="btn btn-glass btn-lg" href="/faq">Read the FAQ</a></div>
       </div>
     </div>
@@ -90,5 +96,6 @@
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/home.js" defer></script>
 </body>
 </html>

@@ -206,7 +206,7 @@
     if (f) {
       const g = d.open[0];
       f.innerHTML = g ? `<div class="feat-prize gold">${esc(g.prize)}</div><h3>${esc(g.title)}</h3><div class="cd-mini" data-end="${g.endsAt}" style="margin:16px 0 20px"></div>
-        <a class="btn btn-primary btn-block" href="/giveaways">Join now</a>` : `<h3>Nothing active</h3><p>A new giveaway will appear soon.</p><a class="link-arrow" href="/giveaways">See ended giveaways ${icon('arrow')}</a>`;
+        <a class="btn btn-primary btn-block" href="/giveaways">Join now</a>` : `<div class="empty">No giveaway is open right now. The next one will show up here with a countdown.</div><a class="link-arrow" href="/giveaways">See ended giveaways ${icon('arrow')}</a>`;
       const h = $('#hashDemo'), any = d.open[0] || d.past[0];
       if (h && any) scramble(h, `SHA-256(seed #${any.id}) = ${any.seedHash}`);
     }
@@ -268,7 +268,7 @@
       }));
     }
     const mc = $('#miniCasinos');
-    if (mc) mc.innerHTML = casinos.slice(0, 4).map((c) => `<span class="thumb">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}" loading="lazy">` : esc(c.name)}</span>`).join('') || '<span class="panel-sub">Soon</span>';
+    if (mc) mc.innerHTML = casinos.slice(0, 4).map((c) => `<span class="thumb">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}" loading="lazy">` : esc(c.name)}</span>`).join('') || '<div class="empty">Partner offers will be listed here once they are confirmed.</div>';
     observe();
   }
 
