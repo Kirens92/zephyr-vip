@@ -152,7 +152,7 @@
   /* ================= team, security, health, backups, audit ================= */
   async function loadTeam() {
     const me = window.ADM.me;
-    if (me?.role === 'owner' && me.ownerTotpRequired && !me.totp) {
+    if (me?.via === 'session' && me.role === 'owner' && me.ownerTotpRequired && !me.totp) {
       $('#teamList').innerHTML = '<div class="empty">Team management is locked until two-factor authentication is enabled.</div>';
       $('#healthBox').innerHTML = '<p class="panel-sub">Enable 2FA for this owner account to unlock the administrative functions. Add the setup key to an authenticator app and confirm the current six-digit code.</p>';
       renderMine();
