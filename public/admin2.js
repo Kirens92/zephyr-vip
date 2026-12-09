@@ -155,7 +155,7 @@
     $('#teamList').innerHTML = team.team.length ? team.team.map((t) => `<div class="arow"><div><b>${esc(t.username)}</b> <span class="pill ${t.role === 'owner' ? 'warn' : ''}">${t.role}</span> ${t.totp ? '<span class="pill good">2FA</span>' : '<span class="pill bad">no 2FA</span>'}<small>last sign-in ${t.last_login ? dt(t.last_login) : 'never'}</small></div>
       <div class="acts"><button class="btn btn-ghost btn-sm" data-tpw="${t.id}">New password</button>${t.totp ? `<button class="btn btn-ghost btn-sm" data-t2="${t.id}">Reset 2FA</button>` : ''}<button class="btn btn-ghost btn-sm" data-tdel="${t.id}">Remove</button></div></div>`).join('') : '<div class="empty">No accounts yet. Add yourself as an owner, then sign in with the account instead of the token.</div>';
     $$('[data-tpw]').forEach((b) => (b.onclick = async () => { const p = prompt('New password (10+ characters):'); if (!p) return; try { await api(`/api/admin/team/${b.dataset.tpw}/password`, 'POST', { password: p }); toast('Password changed'); } catch (e) { fail(e); } }));
-    $$('[data-t2]').forEach((b) => (b.onclick = async () => { if (!confirm('Turn off 2FA for this person?')) return; try { await api(`/api/admin/team/${b.dataset.t2}/disable-2fa`, 'POST', {}); loadTeam(); } catch (e) { fail(e); } }));
+    $$('[data-t2]').forEach((b) => (b.onclick = async () => { if (!confirm('Turn off 2FA for this person?')) return; try { await api(`/api/admin/team/${b.dataset.t2}/disable-2fa`, 'POST', {}); toast('2FA reset; all sessions for this account were revoked'); loadTeam(); } catch (e) { fail(e); } }));
     $$('[data-tdel]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this person?')) return; try { await api('/api/admin/team/' + b.dataset.tdel, 'DELETE'); loadTeam(); } catch (e) { fail(e); } }));
     renderMine();
     $('#saAge').checked = safe.ageGate; $('#saReality').value = safe.realityMinutes; $('#saCountries').value = safe.restrictedCountries.join(', '); $('#saLinks').value = safe.helpLinks.map((l) => `${l.label} | ${l.url}`).join('\n'); $('#saClaim').value = safe.claimDays; $('#saKeep').value = safe.backupKeep; $('#saAuto').checked = safe.autoReroll;
@@ -183,7 +183,7 @@
       } catch (e) { fail(e); }
     });
     $('#tfaOff')?.addEventListener('click', async () => { const pw = prompt('Your password:'); const code = pw && prompt('A current 6-digit code:'); if (!pw || !code) return; try { await api('/api/admin/me/2fa/disable', 'POST', { password: pw, code }); window.ADM.me.totp = false; loadTeam(); } catch (e) { fail(e); } });
-    $('#pwForm').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/me/password', 'POST', { current: $('#pwCur').value, password: $('#pwNew').value }); toast('Password changed'); e.target.reset(); } catch (err) { fail(err); } };
+    $('#pwForm').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/me/password', 'POST', { current: $('#pwCur').value, password: $('#pwNew').value }); toast('Password changed. Sign in again.'); e.target.reset(); setTimeout(() => location.reload(), 500); } catch (err) { fail(err); } };
   }
   $('#teamForm').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/team', 'POST', { username: $('#tUser').value, password: $('#tPass').value, role: $('#tRole').value }); e.target.reset(); toast('Account created'); loadTeam(); } catch (err) { fail(err); } };
   $('#safeForm').onsubmit = async (e) => {
