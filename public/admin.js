@@ -111,8 +111,8 @@ async function loadChannel() {
       <p class="mono">Failed events are retried automatically with backoff. Use Retry to force another attempt for a selected event.</p>
       <div class="alist">${failureRows}</div>
     </div>`;
-  $('[data-copy]').forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
-  $('[data-webhook-retry]').forEach((b) => (b.onclick = async () => {
+  $$('[data-copy]').forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+  $$('[data-webhook-retry]').forEach((b) => (b.onclick = async () => {
     if (!confirm('Retry this Kick webhook event now?')) return;
     b.disabled = true;
     try { await api('/api/admin/channel/webhooks/retry', 'POST', { id: b.dataset.webhookRetry }); toast('Webhook event processed'); await loadChannel(); }
