@@ -172,8 +172,13 @@
     const me = window.ADM.me; const box = $('#myAcct');
     if (me.via !== 'session') { box.innerHTML = '<p class="panel-sub">You are signed in with the owner token. Create an account on the left and sign in with it to use passwords and two-factor authentication.</p>'; return; }
     box.innerHTML = `<p><b>${esc(me.name)}</b> <span class="pill ${me.totp ? 'good' : 'bad'}">${me.totp ? '2FA on' : '2FA off'}</span></p>
+      <div class="acts" style="margin:10px 0"><button class="btn btn-ghost btn-sm" id="revokeOtherSessions">Sign out other sessions</button></div>
       <div id="tfaBox">${me.totp ? '<button class="btn btn-ghost btn-sm" id="tfaOff">Turn off 2FA</button>' : '<button class="btn btn-primary btn-sm" id="tfaOn">Set up 2FA</button>'}</div>
       <form class="form" id="pwForm" style="margin-top:18px"><label>Current password<input type="password" id="pwCur" autocomplete="current-password" required></label><label>New password (10+ characters)<input type="password" id="pwNew" autocomplete="new-password" required></label><button class="btn btn-ghost">Change password</button></form>`;
+    $('#revokeOtherSessions')?.addEventListener('click', async () => {
+      if (!confirm('Sign out all other sessions for this account? This browser will stay signed in.')) return;
+      try { await api('/api/admin/me/sessions/revoke-others', 'POST', {}); toast('Other sessions signed out'); } catch (e) { fail(e); }
+    });
     $('#tfaOn')?.addEventListener('click', async () => {
       try {
         const s = await api('/api/admin/me/2fa/setup', 'POST', {});
