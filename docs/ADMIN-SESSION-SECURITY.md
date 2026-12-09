@@ -21,6 +21,16 @@
 9. Verify moderator permissions and owner-only API permissions remain unchanged.
 10. Confirm giveaway draw / Provably Fair outputs are unchanged.
 
+## Automated tests
+
+The repository now has a built-in Node test command:
+
+```bash
+npm test
+```
+
+Current unit coverage validates TOTP acceptance, malformed/incorrect code rejection, and Base32 output format. It does not yet exercise SQLite session revocation or browser behavior.
+
 ## Validation status
 
-Static review only. These checks have not been executed against a local test database or production deployment. No test suite was added because the repository currently has no established test harness.
+JavaScript syntax and package JSON formatting were checked. The Node test suite, local database integration checks, browser tests, and production deployment have not been executed.
