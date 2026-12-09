@@ -255,7 +255,7 @@ function requireAdmin(req, level = 'owner') {
   const a = hooks.adminSession ? hooks.adminSession(req) : null;
   if (!a) throw httpErr(401, 'Unauthorized');
   if (level === 'owner' && a.role !== 'owner') throw httpErr(403, 'This action needs the owner role', 'FORBIDDEN');
-  if (OWNER_TOTP_REQUIRED && a.role === 'owner' && !a.totp) {
+  if (OWNER_TOTP_REQUIRED && a.via === 'session' && a.role === 'owner' && !a.totp) {
     const pathname = String(req.url || '').split('?')[0];
     const enrollmentRoutes = new Set([
       'GET /api/admin/me',
