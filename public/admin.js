@@ -306,7 +306,7 @@ async function enter() {
   if (flag) { history.replaceState(null, '', '/admin'); sessionStorage.setItem('admTab', 'channel'); setTimeout(() => (flag === 'connected' ? toast('Kick channel connected') : toast('Connecting the Kick channel failed. Check the app keys and redirect URI.', 'err')), 300); }
   let tab = sessionStorage.getItem('admTab') || 'stats';
   if (me.role !== 'owner' && OWNER_ONLY.includes(tab)) tab = 'giveaways';
-  if (me.role === 'owner' && me.ownerTotpRequired && !me.totp) tab = 'team';
+  if (me.via === 'session' && me.role === 'owner' && me.ownerTotpRequired && !me.totp) tab = 'team';
   showTab(tab);
 }
 $('#gateForm').onsubmit = async (e) => {
