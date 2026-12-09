@@ -673,7 +673,7 @@ route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
 const ctx = {
   db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit,
   monthKey, monthEndsAt, dayKey, sha256, rnd, safeEq, upsertUser, addColumn, wonThisMonth, hooks, DB_FILE, clientIp, parseCookies, cookie, countryOf, promoBlock, csvCodes, createGiveaway, drawGiveaway, logEvent, isBot, MIME,
-  env: { BRAND, PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
+  env: { BRAND, PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, OWNER_TOTP_REQUIRED, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
 };
 require('./lib/kick').install(ctx);
 require('./lib/casino').install(ctx);
