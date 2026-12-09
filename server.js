@@ -40,7 +40,7 @@ if (!ADMIN_TOKEN) {
   console.warn('[dev] ADMIN_TOKEN not set – using "admin"');
 }
 const SECURE_COOKIE = BASE_URL.startsWith('https://');
-const TRUSTED_PROXY_IPS = new Set((E.TRUSTED_PROXY_IPS || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => net.isIP(x)));
+const TRUSTED_PROXY_IPS = new Set((E.TRUSTED_PROXY_IPS || '').split(',').map((x) => normalizeIp(x)).filter(Boolean));
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 // ---------- db ----------
