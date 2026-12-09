@@ -75,6 +75,10 @@ async function loadChannel() {
   const d = await api('/api/admin/channel');
   const subOk = (e) => (d.subscriptions ? d.subscriptions.some((s) => s.event === e) : null);
   const evRows = d.events.map((e) => { const o = subOk(e); return `<div class="arow"><span class="mono">${esc(e)}</span><span class="st ${o ? 'open' : o === null ? 'drawn' : 'cancelled'}">${o ? 'subscribed' : o === null ? 'unknown' : 'missing'}</span><span class="mono">${num(d.eventCounts[e] || 0)} received</span></div>`; }).join('');
+  const queue = d.webhookQueue || {};
+  const failures = d.webhookFailures || [];
+  const failureRows = failures.length ? failures.map((w) => `<div class="arow"><div><b>${esc(w.event_type)}</b><small class="mono">${esc(w.id)} · ${num(w.attempts)} attempts · ${when(w.updated_at)}</small><small>${esc(w.last_error || 'No error details')}</small></div><button class="btn btn-ghost btn-sm" data-webhook-retry="${esc(w.id)}">Retry</button></div>`).join('') : '<div class="empty">No failed webhook events.</div>';
+
   $('#chStatus').innerHTML = `
     <h3>Kick channel connection</h3>
     <div class="kpis" style="margin:14px 0">
@@ -95,8 +99,25 @@ async function loadChannel() {
       ${d.connected ? '<button class="btn btn-ghost" id="chSub">Re-subscribe to events</button><button class="btn btn-ghost" id="chOff">Disconnect</button>' : ''}
     </div>
     ${d.subscriptionsError ? `<div class="notice-box">Could not read subscriptions from Kick: ${esc(d.subscriptionsError)}</div>` : ''}
-    <div class="alist">${evRows}</div>`;
-  $$('[data-copy]').forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+    <div class="alist">${evRows}</div>
+    <div class="panel" style="margin-top:18px">
+      <h3>Webhook delivery queue</h3>
+      <div class="kpis" style="margin:12px 0">
+        <div class="kpi"><b>${num(queue.pending || 0)}</b><span>Pending</span></div>
+        <div class="kpi"><b>${num(queue.processing || 0)}</b><span>Processing</span></div>
+        <div class="kpi"><b>${num(queue.failed || 0)}</b><span>Failed</span></div>
+        <div class="kpi"><b>${num(queue.dead || 0)}</b><span>Dead letter</span></div>
+      </div>
+      <p class="mono">Failed events are retried automatically with backoff. Use Retry to force another attempt for a selected event.</p>
+      <div class="alist">${failureRows}</div>
+    </div>`;
+  $('[data-copy]').forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+  $('[data-webhook-retry]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Retry this Kick webhook event now?')) return;
+    b.disabled = true;
+    try { await api('/api/admin/channel/webhooks/retry', 'POST', { id: b.dataset.webhookRetry }); toast('Webhook event processed'); await loadChannel(); }
+    catch (e) { fail(e); b.disabled = false; }
+  }));
   $('#chConnect').onclick = async () => { try { location.href = (await api('/api/admin/channel/connect', 'POST', {})).url; } catch (e) { fail(e); } };
   $('#chSub')?.addEventListener('click', async () => { try { await api('/api/admin/channel/subscribe', 'POST', {}); toast('Subscribed'); loadChannel(); } catch (e) { fail(e); } });
   $('#chOff')?.addEventListener('click', async () => { if (!confirm('Disconnect the channel? Follow events and points will stop updating.')) return; try { await api('/api/admin/channel', 'DELETE'); loadChannel(); } catch (e) { fail(e); } });
