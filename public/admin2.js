@@ -151,6 +151,13 @@
 
   /* ================= team, security, health, backups, audit ================= */
   async function loadTeam() {
+    const me = window.ADM.me;
+    if (me?.role === 'owner' && me.ownerTotpRequired && !me.totp) {
+      $('#teamList').innerHTML = '<div class="empty">Team management is locked until two-factor authentication is enabled.</div>';
+      $('#healthBox').innerHTML = '<p class="panel-sub">Enable 2FA for this owner account to unlock the administrative functions. Add the setup key to an authenticator app and confirm the current six-digit code.</p>';
+      renderMine();
+      return;
+    }
     const [team, safe, tiers, health, bk, audit] = await Promise.all([api('/api/admin/team'), api('/api/admin/safety'), api('/api/admin/tiers'), api('/api/admin/health'), api('/api/admin/backups'), api('/api/admin/audit')]);
     $('#teamList').innerHTML = team.team.length ? team.team.map((t) => `<div class="arow"><div><b>${esc(t.username)}</b> <span class="pill ${t.role === 'owner' ? 'warn' : ''}">${t.role}</span> ${t.totp ? '<span class="pill good">2FA</span>' : '<span class="pill bad">no 2FA</span>'}<small>last sign-in ${t.last_login ? dt(t.last_login) : 'never'}</small></div>
       <div class="acts"><button class="btn btn-ghost btn-sm" data-tpw="${t.id}">New password</button>${t.totp ? `<button class="btn btn-ghost btn-sm" data-t2="${t.id}">Reset 2FA</button>` : ''}<button class="btn btn-ghost btn-sm" data-tdel="${t.id}">Remove</button></div></div>`).join('') : '<div class="empty">No accounts yet. Add yourself as an owner, then sign in with the account instead of the token.</div>';
