@@ -7,6 +7,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const net = require('node:net');
 const { DatabaseSync } = require('node:sqlite');
 
 // ---------- config ----------
@@ -39,6 +40,7 @@ if (!ADMIN_TOKEN) {
   console.warn('[dev] ADMIN_TOKEN not set – using "admin"');
 }
 const SECURE_COOKIE = BASE_URL.startsWith('https://');
+const TRUSTED_PROXY_IPS = new Set((E.TRUSTED_PROXY_IPS || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => net.isIP(x)));
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
 // ---------- db ----------
@@ -246,7 +248,27 @@ function currentUser(req) {
   return q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now()) || null;
 }
 function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Please sign in with Kick', 'AUTH_REQUIRED'); return u; }
-function clientIp(req) { return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim(); }
+function normalizeIp(value) {
+  const ip = String(value || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (net.isIPv4(ip)) return ip;
+  if (net.isIPv6(ip)) {
+    const mapped = ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    return mapped && net.isIPv4(mapped[1]) ? mapped[1] : ip;
+  }
+  return '';
+}
+function isTrustedProxy(ip) { return TRUSTED_PROXY_IPS.has(normalizeIp(ip)); }
+function clientIp(req) {
+  const remote = normalizeIp(req.socket.remoteAddress);
+  if (!remote || !isTrustedProxy(remote)) return remote || 'unknown';
+  const raw = req.headers['x-forwarded-for'];
+  if (typeof raw !== 'string' || raw.length > 4096) return remote;
+  const chain = raw.split(',').map(normalizeIp);
+  if (!chain.length || chain.length > 20 || chain.some((ip) => !ip)) return remote;
+  let current = remote;
+  for (let i = chain.length - 1; i >= 0 && isTrustedProxy(current); i--) current = chain[i];
+  return current || remote;
+}
 /** level 'owner' (default, safe) or 'mod'. The env ADMIN_TOKEN is always an owner (break-glass). */
 function requireAdmin(req, level = 'owner') {
   const t = req.headers['x-admin-token'] || '';
