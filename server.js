@@ -21,6 +21,7 @@ loadEnv(path.join(__dirname, '.env'));
 
 const E = process.env;
 const PROD = E.NODE_ENV === 'production';
+const OWNER_TOTP_REQUIRED = E.OWNER_TOTP_REQUIRED === '1';
 const PORT = Number(E.PORT || 3000);
 const BASE_URL = (E.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const KICK_ID = E.KICK_CLIENT_ID || '';
@@ -254,6 +255,18 @@ function requireAdmin(req, level = 'owner') {
   const a = hooks.adminSession ? hooks.adminSession(req) : null;
   if (!a) throw httpErr(401, 'Unauthorized');
   if (level === 'owner' && a.role !== 'owner') throw httpErr(403, 'This action needs the owner role', 'FORBIDDEN');
+  if (OWNER_TOTP_REQUIRED && a.role === 'owner' && !a.totp) {
+    const pathname = String(req.url || '').split('?')[0];
+    const enrollmentRoutes = new Set([
+      'GET /api/admin/me',
+      'POST /api/admin/me/2fa/setup',
+      'POST /api/admin/me/2fa/enable',
+      'POST /api/admin/me/password',
+    ]);
+    if (!enrollmentRoutes.has(`${req.method} ${pathname}`)) {
+      throw httpErr(403, 'Owner account must enable two-factor authentication before using the admin panel', 'OWNER_TOTP_ENROLLMENT_REQUIRED');
+    }
+  }
   req.admin = a; return a;
 }
 function csrfCheck(req) {
