@@ -46,6 +46,8 @@ Run the app as a **single replica** (SQLite, in-memory rate limits).
 
 ## Kick channel integration (follows and points)
 
+**Streamer PRO** is available at `/streamer/dashboard`. Sign in through the admin panel first. Stream team accounts can view the dashboard. The owner can configure seven Browser Sources at `/streamer/overlays`. Use the generated read-only URL in OBS and copy it while the browser session that created it is still open. Saving appearance applies on the next refresh without changing that URL. Rotating or revoking a source invalidates the previous URL. Existing `/overlay?o=…` sources keep their original layout.
+
 Kick's public API has **no endpoint to check whether a user follows a channel and none that exposes a viewer's channel points**. This project therefore uses Kick **webhooks**:
 
 - `channel.followed` fills the follower list that giveaways with "must follow the channel" check against.

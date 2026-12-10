@@ -300,11 +300,13 @@ async function enter() {
   const me = await api('/api/admin/me');
   window.ADM.me = me;
   $('#gate').hidden = true; $('#app').hidden = false; $('#out').hidden = false;
+  $('#adminStreamer').hidden = false;
   $('#whoami').textContent = `Signed in as ${me.name} (${me.role === 'owner' ? 'owner' : 'moderator'})`;
   $$('#atabs [data-owner]').forEach((b) => (b.hidden = me.role !== 'owner'));
   const flag = new URLSearchParams(location.search).get('channel');
   if (flag) { history.replaceState(null, '', '/admin'); sessionStorage.setItem('admTab', 'channel'); setTimeout(() => (flag === 'connected' ? toast('Kick channel connected') : toast('Connecting the Kick channel failed. Check the app keys and redirect URI.', 'err')), 300); }
-  let tab = sessionStorage.getItem('admTab') || 'stats';
+  const linked = $$('#atabs [data-t]').find((button) => '#' + button.dataset.t === location.hash);
+  let tab = linked?.dataset.t || sessionStorage.getItem('admTab') || 'stats';
   if (me.role !== 'owner' && OWNER_ONLY.includes(tab)) tab = 'giveaways';
   showTab(tab);
 }

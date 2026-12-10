@@ -262,6 +262,56 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
     assert.equal(first.summary.sessions, second.summary.sessions);
   });
 
+  await t.test('stream dashboard access and scoped OBS source keys', async () => {
+    const root = '/api/streamer';
+    await json(root + '/dashboard', 401, 'GET', undefined, { Cookie: sid });
+    const snapshot = await json(root + '/dashboard', 200, 'GET', undefined, admin);
+    assert.ok(['waiting', 'offline'].includes(snapshot.stream.status));
+    assert.equal(snapshot.stream.viewers, null);
+    assert.ok(snapshot.hunt?.id);
+    assert.equal(snapshot.winners[0].username, 'ExistingViewer');
+    assert.equal((await request('/streamer/overlays')).status, 200);
+    assert.equal((await request('/overlay')).headers.get('x-frame-options'), 'DENY');
+    assert.equal((await request('/overlay?preview=1')).headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match((await request('/streamer/overlays')).headers.get('content-security-policy'), /frame-src 'self'/);
+
+    await json('/api/admin/team', 201, 'POST', { username: 'test-moderator', password: 'Local test password 1', role: 'mod' }, admin);
+    const modLogin = await request('/api/admin/session/login', 'POST', { username: 'test-moderator', password: 'Local test password 1' });
+    assert.equal(modLogin.status, 200);
+    const mod = { Cookie: cookiePair(modLogin, 'asid') };
+    assert.equal((await json(root + '/dashboard', 200, 'GET', undefined, mod)).canConfigure, false);
+    await json(root + '/overlays', 403, 'GET', undefined, mod);
+    await json(root + '/overlays/hunt/source', 403, 'POST', {}, mod);
+
+    const defaults = (await json(root + '/overlays', 200, 'GET', undefined, admin)).overlays;
+    assert.equal(defaults.length, 7);
+    const options = { ...defaults.find((item) => item.kind === 'hunt').settings, theme: 'gold', size: 'compact', showArtwork: false, refresh: 10 };
+    await json(root + '/overlays/hunt', 400, 'PUT', { ...options, count: 100 }, admin);
+    await json(root + '/overlays/hunt', 200, 'PUT', options, admin);
+    const sourcePath = root + '/overlays/hunt/source';
+    const issueSource = async () => {
+      const { url } = await json(sourcePath, 200, 'POST', {}, admin);
+      const address = new URL(url);
+      assert.equal(address.pathname, '/overlay');
+      assert.equal(address.searchParams.get('o'), 'hunt');
+      assert.equal(address.searchParams.has('key'), false);
+      const key = new URLSearchParams(address.hash.slice(1)).get('key');
+      assert.ok(key);
+      return { Authorization: 'Bearer ' + key };
+    };
+    const previousKey = await issueSource();
+    const config = '/api/overlay/config/hunt';
+    assert.deepEqual((await json(config, 200, 'GET', undefined, previousKey)).settings, options);
+    await json('/api/overlay/config/live', 401, 'GET', undefined, previousKey);
+    await json(root + '/overlays', 401, 'GET', undefined, previousKey);
+    assert.equal((await json(root + '/overlays', 200, 'GET', undefined, admin)).overlays.find((item) => item.kind === 'hunt').hasSource, true);
+    const rotated = await issueSource();
+    await json(config, 401, 'GET', undefined, previousKey);
+    await json(config, 200, 'GET', undefined, rotated);
+    await json(sourcePath, 200, 'DELETE', undefined, admin);
+    await json(config, 401, 'GET', undefined, rotated);
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

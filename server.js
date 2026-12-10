@@ -707,6 +707,7 @@ require('./lib/trust').install(ctx);
 require('./lib/schedule').install(ctx);
 require('./lib/account').install(ctx);
 require('./lib/notifications').install(ctx);
+require('./lib/streamer').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
@@ -714,6 +715,7 @@ const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
   '/schedule': 'schedule', '/hunts/archive': 'hunts',
+  '/streamer': 'streamer', '/streamer/dashboard': 'streamer', '/streamer/overlays': 'streamer',
   '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
   '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile', '/account/notifications': 'profile',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
@@ -730,7 +732,7 @@ function renderPage(name) {
   if (PROD) tplCache.set(name, html);
   return html;
 }
-function serveStatic(req, res, pathname) {
+function serveStatic(req, res, pathname, query) {
   const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   const publicProfile = clean.match(/^\/user\/([a-z0-9_-]+)$/);
   if (publicProfile && hooks.hasPublicProfile(publicProfile[1])) {
@@ -741,7 +743,16 @@ function serveStatic(req, res, pathname) {
     return send(res, 200, renderPage('hunt-detail'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
   }
   const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : /^\/casino\/\d+$/.test(clean) ? 'casino' : null);
-  if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+  if (view) {
+    const headers = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' };
+    const csp = SEC_HEADERS['Content-Security-Policy'];
+    if (view === 'streamer') headers['Content-Security-Policy'] = csp.replace("frame-src ", "frame-src 'self' ");
+    if (view === 'overlay' && query.get('preview') === '1') {
+      headers['X-Frame-Options'] = 'SAMEORIGIN';
+      headers['Content-Security-Policy'] = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+    }
+    return send(res, 200, renderPage(view), headers);
+  }
   const full = path.normalize(path.join(PUB, clean.slice(1)));
   if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
     return send(res, 404, renderPage404(), { 'Content-Type': MIME['.html'] });
@@ -762,7 +773,7 @@ function renderPage404() {
   return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Page not found.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Back to home</a></div></div></section></main>`);
 }
 
-const isAdminWrite = (req, p) => req.admin && req.method !== 'GET' && p.startsWith('/api/admin/');
+const isAdminWrite = (req, p) => req.admin && req.method !== 'GET' && (p.startsWith('/api/admin/') || p.startsWith('/api/streamer/'));
 const server = http.createServer(async (req, res) => {
   let pathname = '';
   try {
@@ -792,7 +803,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-    serveStatic(req, res, pathname);
+    serveStatic(req, res, pathname, url.searchParams);
   } catch (e) {
     const status = e.status || 500;
     if (status === 500) console.error(e);

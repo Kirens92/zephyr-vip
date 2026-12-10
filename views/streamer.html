@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/streamer.css">
+<title>Streamer PRO | {{BRAND}}</title>
+</head>
+<body data-page="streamer">
+<!--#include header-->
+<main class="container streamer-main">
+  <header class="streamer-top">
+    <h1>Streamer <em>PRO</em></h1>
+    <nav aria-label="Streamer PRO" id="streamerNav" hidden>
+      <a href="/streamer/dashboard" id="streamDashboardLink">Dashboard</a>
+      <a href="/streamer/overlays" id="streamOverlaysLink">OBS overlays</a>
+      <a href="/admin">Admin panel</a>
+    </nav>
+  </header>
+  <p class="streamer-state" id="streamerState" role="status">Checking access…</p>
+  <section class="streamer-card streamer-access" id="streamerAccess" hidden>
+    <h2>Sign in as a member of the stream team</h2>
+    <a class="btn btn-primary" href="/admin">Open admin sign-in</a>
+  </section>
+  <section id="streamerDashboard" aria-label="Stream dashboard" hidden>
+    <div class="streamer-grid">
+      <article class="streamer-card" id="streamStatusCard"></article>
+      <article class="streamer-card streamer-hunt" id="streamHuntCard"></article>
+    </div>
+    <section class="streamer-section" aria-labelledby="streamStatsTitle">
+      <div class="streamer-section-head"><h2 id="streamStatsTitle">Community statistics</h2><button class="btn btn-glass btn-sm" type="button" id="streamRefresh">Refresh dashboard</button></div>
+      <dl class="streamer-metrics" id="streamMetrics"></dl>
+      <p class="streamer-muted" id="streamSnapshot"></p>
+    </section>
+    <div class="streamer-grid streamer-section">
+      <section class="streamer-card" aria-labelledby="streamUpcomingTitle"><h2 id="streamUpcomingTitle">Upcoming events</h2><ul class="streamer-items" id="streamUpcoming"></ul></section>
+      <section class="streamer-card" aria-labelledby="streamWinnersTitle"><h2 id="streamWinnersTitle">Recent winners</h2><ul class="streamer-items" id="streamWinners"></ul></section>
+    </div>
+  </section>
+  <section id="streamerOverlays" aria-label="OBS configurator" hidden>
+    <div class="obs-layout">
+      <section class="streamer-card obs-preview" aria-labelledby="obsPreviewTitle">
+        <div class="streamer-section-head">
+          <h2 id="obsPreviewTitle">Overlay preview</h2>
+          <label class="obs-check"><input id="obsDemo" type="checkbox" checked> Use sample data</label>
+        </div>
+        <iframe id="obsFrame" title="OBS overlay preview"></iframe>
+      </section>
+      <section class="streamer-card" aria-labelledby="obsOptionsTitle">
+        <h2 id="obsOptionsTitle">Appearance</h2>
+        <form id="obsForm" class="obs-form">
+          <label class="obs-full">Overlay<select name="kind" id="obsKind"></select></label>
+          <label>Theme<select name="theme"><option value="obsidian">Obsidian</option><option value="violet">Violet</option><option value="gold">Gold</option></select></label>
+          <label>Background<select name="background"><option value="glass">Translucent</option><option value="solid">Solid</option><option value="transparent">Transparent</option></select></label>
+          <label>Size<select name="size"><option value="compact">Compact</option><option value="standard">Standard</option><option value="large">Large</option></select></label>
+          <label>Animation<select name="motion"><option value="subtle">Fade in</option><option value="off">Off</option></select></label>
+          <label title="Applies to leaderboard and points overlays">Rows <input name="count" type="number" min="1" max="10" required></label>
+          <label>Refresh<select name="refresh"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+          <label class="obs-check obs-full"><input name="showHeading" type="checkbox"> Show heading</label>
+          <label class="obs-check obs-full"><input name="showArtwork" type="checkbox"> Show artwork</label>
+          <button type="submit" class="btn btn-primary obs-full" id="obsSave">Save appearance</button>
+        </form>
+      </section>
+    </div>
+    <section class="streamer-card streamer-section" aria-labelledby="obsSourceTitle">
+      <h2 id="obsSourceTitle">OBS Browser Source</h2>
+      <p class="streamer-muted">Paste the generated URL into a Browser Source in OBS. Changing appearance updates the same source.</p>
+      <p id="obsSourceStatus" class="streamer-muted"></p>
+      <label id="obsUrlLabel" for="obsUrl" hidden>Read-only source URL</label>
+      <input id="obsUrl" type="text" readonly hidden autocomplete="off" spellcheck="false">
+      <p id="obsDimensions" class="streamer-muted"></p>
+      <div class="obs-actions">
+        <button class="btn btn-primary" id="obsGenerate" type="button">Generate source</button>
+        <button class="btn btn-glass" id="obsCopy" type="button" hidden>Copy URL</button>
+        <button class="btn btn-glass" id="obsRevoke" type="button" hidden>Revoke source</button>
+      </div>
+    </section>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+<script src="/streamer.js" defer></script>
+</body>
+</html>
