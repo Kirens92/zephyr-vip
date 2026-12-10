@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<title>Bonus hunt session | {{BRAND}}</title>
+<meta name="description" content="Slot-by-slot bonus hunt results and charts.">
+<link rel="stylesheet" href="/hunt-center.css">
+</head>
+<body data-page="hunts">
+<!--#include header-->
+<main class="container section" id="huntDetail">
+  <nav class="hunt-crumbs" aria-label="Bonus hunts">
+    <a href="/hunts">Bonus Hunt Center</a>
+    <a href="/hunts/archive">Session archive</a>
+  </nav>
+  <header class="hunt-hero hunt-detail-hero">
+    <!--#include hunt-art-->
+    <div class="hunt-hero-copy">
+      <p id="huntDetailMeta" class="hunt-meta"></p>
+      <h1 id="huntTitle">Session details</h1>
+      <p id="huntDetailNotes"></p>
+    </div>
+  </header>
+  <p id="huntDetailStatus" class="hunt-message" role="status">Loading the session…</p>
+  <div id="huntDetailContent" hidden></div>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+<script src="/hunt-center.js" defer></script>
+</body>
+</html>

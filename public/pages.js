@@ -94,34 +94,6 @@
     }));
     observe();
   }
-  function nowPlaying(h) {
-    const cur = h.bonuses.find((b) => b.id === h.current); if (!cur) return '';
-    const next = h.bonuses.filter((b) => b.win == null && b.id !== cur.id).slice(0, 6);
-    const c = esc(h.currency);
-    const meta = [cur.provider && esc(cur.provider), cur.rtp != null && `RTP ${num(cur.rtp)}%`, cur.volatility && esc(cur.volatility), cur.maxWin && `max ${esc(cur.maxWin)}`].filter(Boolean).join(' · ');
-    return `<div class="nowplay"><img class="np-cover" src="${esc(cur.cover)}" alt="${esc(cur.game)}"><div class="np-info"><span class="np-tag"><i class="dot"></i> Now playing</span><h4>${esc(cur.game)}</h4>${cur.providerLogo ? `<img class="np-prov" src="${esc(cur.providerLogo)}" alt="${esc(cur.provider)}">` : ''}<p>${meta}</p><div class="np-bet">Bet ${c}${num(cur.bet)} · #${cur.pos} of ${h.stats.count}</div></div>
-      ${next.length ? `<div class="np-next"><span>Up next</span><div>${next.map((b) => `<figure title="${esc(b.game)}"><img src="${esc(b.cover)}" alt="${esc(b.game)}" loading="lazy"><figcaption>${esc(b.game)}</figcaption></figure>`).join('')}</div></div>` : ''}</div>`;
-  }
-  function huntCard(h, full) {
-    const s = h.stats, c = esc(h.currency);
-    const stat = (v, l, cls = '') => `<div class="hstat ${cls}"><b>${v}</b><span>${l}</span></div>`;
-    return `<article class="glass pad reveal hunt"><div class="pred-head"><h3>${esc(h.title)}</h3><span class="status-pill ${h.status === 'active' ? 'ok' : ''}">${h.status === 'active' ? '<i class="dot"></i> In progress' : 'Finished'}</span></div>
-      <div class="hunt-stats">${stat(`${s.opened}/${s.count}`, 'bonuses opened')}${stat(c + num(h.startBalance), 'start balance')}${stat(c + num(s.totalBet), 'total bets')}${stat(c + num(s.wins), 'won so far', 'gold')}${stat(s.avgX + 'x', 'average multiplier')}
-        ${s.breakEvenX != null ? stat(s.breakEvenX + 'x', 'needed to break even', 'cyan') : stat((s.profit >= 0 ? '+' : '') + c + num(s.profit), 'result', s.profit >= 0 ? 'green' : 'red')}</div>
-      ${s.best ? `<p class="mono">Best so far: ${esc(s.best.game)} at ${s.best.x}x (${c}${num(s.best.win)})</p>` : ''}
-      <div class="progress"><i style="width:${s.count ? Math.round((s.opened / s.count) * 100) : 0}%"></i></div>
-      ${full && h.status === 'active' ? nowPlaying(h) : ''}
-      ${full ? `<div class="table"><div class="row head hrow"><span>#</span><span>Game</span><span>Bet</span><span>Win</span><span>Multiplier</span></div>${h.bonuses.map((b) => `<div class="row hrow ${b.win == null ? 'pending' : ''} ${b.id === h.current ? 'current' : ''}"><span class="rk">${b.pos}</span><span class="gcell"><img class="gthumb" src="${esc(b.cover)}" alt="" loading="lazy"><span class="gname"><b>${esc(b.game)}</b>${b.provider ? `<small>${esc(b.provider)}</small>` : ''}</span></span><span>${c}${num(b.bet)}</span><span>${b.win == null ? '–' : c + num(b.win)}</span><span class="${b.x >= 100 ? 'gold' : b.x >= 20 ? 'cyan' : ''}">${b.x == null ? '–' : b.x + 'x'}</span></div>`).join('')}</div>` : `<button class="btn btn-glass btn-sm" data-hunt="${h.id}">View all bonuses</button>`}</article>`;
-  }
-  async function hunts() {
-    const box = $('#huntBox'); const { hunts: list, activeId } = await api('/api/hunts');
-    if (!list.length) { box.innerHTML = empty('No bonus hunts yet. The next one will appear here live.'); return; }
-    const first = list.find((h) => h.id === activeId) || list[0];
-    const full = (await api(`/api/hunts/${first.id}`)).hunt;
-    box.innerHTML = huntCard(full, true) + (list.length > 1 ? `<h3 class="panel-title" style="margin-top:34px">Previous hunts</h3><div class="cards" id="oldHunts">${list.filter((h) => h.id !== first.id).map((h) => huntCard(h, false)).join('')}</div>` : '');
-    $$('[data-hunt]', box).forEach((b) => (b.onclick = async () => { const d = (await api(`/api/hunts/${b.dataset.hunt}`)).hunt; b.closest('article').outerHTML = huntCard(d, true); observe(); }));
-    observe();
-  }
   async function bigWins() {
     const box = $('#winBox'); const sort = $('#winSort')?.value || 'top'; const { wins } = await api(`/api/big-wins?sort=${sort}`);
     box.innerHTML = wins.length ? wins.map((w, i) => `<article class="glass hover reveal bigwin ${i === 0 && sort === 'top' ? 'top' : ''}"><div class="mult">${num(w.multiplier)}<small>x</small></div><div><h3>${esc(w.game)}</h3><p class="mono">${money(w.bet)} bet → ${money(w.win)} win</p><p class="panel-sub">${esc(w.date)}${w.casino ? ' · ' + esc(w.casino) : ''}</p>
@@ -213,7 +185,7 @@
   Z.ready.then(async () => {
     const run = (fn) => fn().catch((e) => console.error(e));
     run(loadLive); setInterval(loadLive, 60000); run(safety);
-    if (page === 'hunts') { tabs($('#huntTabs'), (n) => { if (n === 'pred') run(predictions); if (n === 'hunt') run(hunts); if (n === 'wins') run(bigWins); }); $('#winSort')?.addEventListener('change', () => run(bigWins)); }
+    if (page === 'hunts' && $('#huntTabs')) { tabs($('#huntTabs'), (n) => { if (n === 'pred') run(predictions); if (n === 'wins') run(bigWins); }); $('#winSort')?.addEventListener('change', () => run(bigWins)); }
     if (page === 'shop') run(shop);
     if (page === 'community') run(community);
     if (page === 'casino') run(casino);

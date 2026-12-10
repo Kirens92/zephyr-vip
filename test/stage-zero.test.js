@@ -232,6 +232,36 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
     await json(inbox + '?before=' + winningAlert.id, 200, 'GET', undefined, viewer);
   });
 
+  await t.test('hunt archive, slot details and historical totals', async () => {
+    const finished = await json('/api/admin/hunts', 201, 'POST', { title: 'Archive session', currency: 'EUR', startBalance: 200 }, admin);
+    const active = await json('/api/admin/hunts', 201, 'POST', { title: 'Active test session', currency: '$', startBalance: 25 }, admin);
+    await json(`/api/admin/hunts/${finished.id}/bonuses`, 200, 'POST', { lines: 'Unusual slot name,10,75\nZero win,5,0\nPending slot,5' }, admin);
+    await json(`/api/admin/hunts/${finished.id}`, 200, 'PUT', { status: 'finished' }, admin);
+    assert.equal((await request('/hunts/archive')).status, 200);
+    assert.equal((await request('/hunts/' + finished.id)).status, 200);
+    assert.equal((await request('/hunts/999999999')).status, 404);
+    const archive = await json('/api/hunts/archive?status=finished&q=Unusual', 200);
+    assert.deepEqual(archive.summary, { sessions: 1, finished: 1, opened: 2, bestMultiplier: 7.5 });
+    assert.equal(archive.hunts[0].source, 'manual');
+    assert.equal(archive.hunts[0].stats.wins, 75);
+    assert.equal(archive.hunts[0].stats.profit, -125);
+    assert.equal(archive.hunts[0].bonuses, undefined);
+    assert.equal((await json('/api/hunts/archive?status=active', 200)).hunts[0].id, active.id);
+    const { hunt } = await json('/api/hunts/' + finished.id, 200);
+    assert.deepEqual(hunt.bonuses.map((b) => [b.game, b.win, b.x]), [
+      ['Unusual slot name', 75, 7.5], ['Zero win', 0, 0], ['Pending slot', null, null],
+    ]);
+    assert.equal(hunt.currency, 'EUR');
+    assert.equal((await json('/api/hunts/active', 200)).hunt.id, active.id);
+    await json('/api/hunts/archive?status=invalid', 400);
+    for (let n = 0; n < 12; n++) await json('/api/admin/hunts', 201, 'POST', { title: 'History fixture ' + n }, admin);
+    const first = await json('/api/hunts/archive', 200);
+    const second = await json('/api/hunts/archive?before=' + first.nextBefore, 200);
+    assert.equal(first.hunts.length, 12);
+    assert.deepEqual(second.hunts.map((item) => item.id), [active.id, finished.id]);
+    assert.equal(first.summary.sessions, second.summary.sessions);
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

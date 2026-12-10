@@ -4,25 +4,41 @@
 <!--#include head-->
 <title>Bonus hunts and predictions | {{BRAND}}</title>
 <meta name="description" content="Live bonus hunt tracker, predictions for points and the biggest wins board.">
+<link rel="stylesheet" href="/hunt-center.css">
 </head>
 <body data-page="hunts">
 <!--#include header-->
 <main>
-  <section class="page-hero">
-    <div class="container">
-      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#chart"/></svg></div>
-      <h1 class="reveal d1">Bonus <span class="grad">hunts</span></h1>
-      <p class="reveal d2">Follow every bonus live, guess the result for points and see the biggest wins.</p>
+  <section class="container hunt-hero">
+    <!--#include hunt-art-->
+    <div class="hunt-hero-copy">
+      <h1>Bonus Hunt <em>Center</em></h1>
+      <p>Follow the active sessions or look back at the slots, results and multipliers in the archive.</p>
+      <a href="/hunts/archive" id="huntArchiveLink" class="btn btn-glass">Browse finished sessions</a>
     </div>
   </section>
   <section class="section tight"><div class="container">
-    <div class="center"><div class="tabs reveal" id="huntTabs"><button data-tab="pred">Predictions</button><button data-tab="hunt">Bonus hunt</button><button data-tab="wins">Big wins</button></div></div>
-    <div data-pane="pred"><div class="cards" id="predBox"><div class="skeleton"></div></div></div>
-    <div data-pane="hunt" hidden><div id="huntBox"><div class="skeleton"></div></div></div>
+    <div class="tabs" id="huntTabs" aria-label="Bonus Hunt Center sections"><button data-tab="hunt">Sessions</button><button data-tab="pred">Predictions</button><button data-tab="wins">Big wins</button></div>
+    <div data-pane="hunt">
+      <div class="hunt-overview" id="huntOverview" hidden></div>
+      <section aria-labelledby="huntListTitle">
+        <h2 class="panel-title" id="huntListTitle">Session history</h2>
+        <form class="hunt-filters" id="huntFilters" action="/hunts/archive">
+          <label>Session or slot<input name="q" type="search" maxlength="100" placeholder="Search sessions or slots"></label>
+          <label>Status<select name="status"><option value="all">All sessions</option><option value="active">In progress</option><option value="finished">Finished</option></select></label>
+          <button class="btn btn-primary" type="submit">Filter sessions</button>
+        </form>
+        <p id="huntListStatus" class="hunt-message" role="status">Loading sessions…</p>
+        <div class="hunt-sessions" id="huntSessions"></div>
+        <button class="btn btn-glass" id="huntMore" type="button" hidden>Load earlier sessions</button>
+      </section>
+    </div>
+    <div data-pane="pred" hidden><div class="cards" id="predBox"><div class="skeleton"></div></div></div>
     <div data-pane="wins" hidden><div class="center" style="margin-bottom:24px"><select id="winSort" class="select" aria-label="Sort"><option value="top">Highest multiplier</option><option value="recent">Most recent</option></select></div><div class="cards" id="winBox"><div class="skeleton"></div></div></div>
   </div></section>
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/hunt-center.js" defer></script>
 </body>
 </html>

@@ -701,6 +701,7 @@ require('./lib/kick').install(ctx);
 require('./lib/casino').install(ctx);
 require('./lib/live').install(ctx);
 require('./lib/engage').install(ctx);
+require('./lib/hunt-center').install(ctx);
 require('./lib/prizes').install(ctx);
 require('./lib/trust').install(ctx);
 require('./lib/schedule').install(ctx);
@@ -712,7 +713,7 @@ const PUB = path.join(__dirname, 'public');
 const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
-  '/schedule': 'schedule',
+  '/schedule': 'schedule', '/hunts/archive': 'hunts',
   '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
   '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile', '/account/notifications': 'profile',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
@@ -734,6 +735,10 @@ function serveStatic(req, res, pathname) {
   const publicProfile = clean.match(/^\/user\/([a-z0-9_-]+)$/);
   if (publicProfile && hooks.hasPublicProfile(publicProfile[1])) {
     return send(res, 200, renderPage('public-profile'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+  }
+  const huntDetail = clean.match(/^\/hunts\/(\d+)$/);
+  if (huntDetail && Number.isSafeInteger(Number(huntDetail[1])) && q1('SELECT id FROM hunts WHERE id=?', Number(huntDetail[1]))) {
+    return send(res, 200, renderPage('hunt-detail'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
   }
   const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : /^\/casino\/\d+$/.test(clean) ? 'casino' : null);
   if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
