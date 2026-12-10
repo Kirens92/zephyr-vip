@@ -255,6 +255,22 @@ textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, monos
 .form2 .full { grid-column: 1 / -1; }
 @media (max-width: 700px) { .form2 { grid-template-columns: 1fr; } }
 
+.atabs [data-t="schedule"].on,
+[data-pane="schedule"] .btn-primary {
+  background: linear-gradient(130deg, #ffe5ad, #f3cb7c 65%, #d89e4e);
+  color: #221304;
+}
+[data-pane="schedule"] .panel {
+  border-color: #514063;
+  background: linear-gradient(145deg, #20152e, #100c17 85%);
+}
+[data-pane="schedule"] .arow {
+  border-color: #514063;
+  background: #100c17;
+}
+[data-pane="schedule"] .arow b { overflow-wrap: anywhere; }
+[data-pane="schedule"] a { color: #dfc5ff; text-decoration: underline; text-underline-offset: 3px; }
+
 /* ===== admin additions: selects, notices, steps, tables ===== */
 select { width: 100%; padding: 13px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; color: var(--text); font: inherit; outline: none; cursor: pointer; }
 select:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(139, 92, 246, .2); }

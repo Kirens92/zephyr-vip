@@ -119,6 +119,10 @@ body[data-page="home"] {
 [data-page="home"] .draw-steps li::before { color: var(--home-gold); }
 [data-page="home"] .marquee { margin-top: 28px; }
 [data-page="home"] .marquee:hover .marquee-track { animation-play-state: paused; }
+.home-stream { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.home-stream .kicker { margin-bottom: 6px; color: var(--violet-2); }
+.home-stream h2 { overflow-wrap: anywhere; }
+.home-stream time { color: var(--muted); }
 
 @media (max-width: 900px) {
   .home-board-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }

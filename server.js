@@ -486,7 +486,7 @@ route('POST', /^\/api\/admin\/giveaways\/(\d+)\/cancel$/, (req, res, m) => {
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (ms) => dayFmt.format(new Date(ms));
 const BOT_RE = /bot|crawl|spider|slurp|headless|preview|curl|wget|python-requests|monitor|facebookexternalhit/i;
-const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/hunts', '/shop', '/community', '/responsible-gambling', '/casino', '/verify', '/terms', '/privacy']);
+const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/hunts', '/shop', '/community', '/schedule', '/responsible-gambling', '/casino', '/verify', '/terms', '/privacy']);
 
 // Privacy-friendly visitor id: salted daily hash of IP+UA. Raw IP is never stored.
 function visitorId(req) {
@@ -668,12 +668,14 @@ require('./lib/live').install(ctx);
 require('./lib/engage').install(ctx);
 require('./lib/prizes').install(ctx);
 require('./lib/trust').install(ctx);
+require('./lib/schedule').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
 const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
+  '/schedule': 'schedule',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
 };
 const tplCache = new Map();

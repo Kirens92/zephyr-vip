@@ -55,6 +55,15 @@
 
   <div class="marquee" aria-label="Latest winners"><div class="marquee-track" id="ticker"></div></div>
 
+  <section class="section tight" id="nextStream" hidden>
+    <div class="container">
+      <div class="panel home-stream">
+        <div><p class="kicker">Next stream event</p><h2 id="nextStreamTitle"></h2><time id="nextStreamTime"></time></div>
+        <a class="btn btn-glass" id="nextStreamLink" href="/schedule">Stream schedule</a>
+      </div>
+    </div>
+  </section>
+
   <section class="section tight" id="live"><div class="container"><div id="liveBox"></div></div></section>
 
   <section class="section tight" id="statStrip">
@@ -115,5 +124,6 @@
 <!--#include footer-->
 <script src="/app.js" defer></script>
 <script src="/home.js" defer></script>
+<script src="/schedule.js" defer></script>
 </body>
 </html>
