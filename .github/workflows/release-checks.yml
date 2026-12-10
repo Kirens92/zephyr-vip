@@ -1,0 +1,46 @@
+name: Release checks
+on:
+  pull_request:
+  push:
+    branches: [main, design/vip-black-violet-gold]
+permissions:
+  contents: read
+concurrency:
+  group: release-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Syntax checks
+        run: find lib public test -name '*.js' -print0 | xargs -0 -n1 node --check && node --check server.js
+      - name: Regression tests
+        run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t zephyr-vip:ci .
+      - name: Start and check production image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name zephyr-ci -p 127.0.0.1:3000:3000 -e ADMIN_TOKEN=ci-only-test-token -e BASE_URL=http://localhost:3000 zephyr-vip:ci
+          trap 'docker logs zephyr-ci; docker rm -f -v zephyr-ci' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/healthz
+          curl -fsS http://127.0.0.1:3000/api/state | node -e "let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>{if(JSON.parse(s).devLogin!==false)process.exit(1)})"
