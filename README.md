@@ -50,6 +50,8 @@ Run the app as a **single replica** (SQLite, in-memory rate limits).
 
 Use **Admin → Campaigns** to publish offers, add codes and schedule visibility. For attribution, configure the partner’s click ID parameter in **Casinos & sync** and have its postback return the same ID. The campaign report groups by clicks in the selected period and separates postbacks without a matching click. Registration rate counts each click with a registration once. Commission totals in **Statistics** use commission postbacks and remain separate by currency.
 
+**Admin PRO** adds the **Users**, **Reports**, **Roles & permissions**, and **Monitoring & audit** tabs. Only owners can change staff access or read the audit and monitoring panels. Existing moderators start with the standard permissions. Changes to a staff role or grant revoke that account’s admin sessions. Monitoring uses a rolling in-process API window, which starts again after a restart.
+
 Kick's public API has **no endpoint to check whether a user follows a channel and none that exposes a viewer's channel points**. This project therefore uses Kick **webhooks**:
 
 - `channel.followed` fills the follower list that giveaways with "must follow the channel" check against.

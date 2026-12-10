@@ -444,7 +444,15 @@
       setCount('#sMembers, #hMembers', s.members); setCount('#sDrawn, #hDrawn', s.drawn); setCount('#sEntries', s.entries);
       { const strip = $('#statStrip'); if (strip && !(s.members || s.drawn || s.entries)) strip.hidden = true; }
       const q = new URLSearchParams(location.search).get('login');
-      if (q === 'ok') toast('Signed in with Kick'); else if (q === 'error') toast('Kick sign-in failed.', 'err');
+      if (q === 'ok') {
+        const target = sessionStorage.getItem('zephyr:report-return');
+        sessionStorage.removeItem('zephyr:report-return');
+        if (target && /^\/report(?:\?|$)/.test(target)) { location.replace(target); return; }
+        toast('Signed in with Kick');
+      } else if (q === 'error' || q === 'suspended') {
+        sessionStorage.removeItem('zephyr:report-return');
+        toast(q === 'suspended' ? 'This account is suspended.' : 'Kick sign-in failed.', 'err');
+      }
       if (q) history.replaceState(null, '', location.pathname);
       fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, referrer: document.referrer }), keepalive: true }).catch(() => {});
       const jobs = [];

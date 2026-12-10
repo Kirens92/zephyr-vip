@@ -97,7 +97,8 @@
       publicCard.innerHTML = `<div class="prof-head">${avatar(data.username, data.avatar)}
         <div><h1 class="panel-title">${esc(data.username)}</h1><p>Joined ${date(data.createdAt)}</p></div></div>
         ${data.bio ? `<p class="profile-bio">${esc(data.bio)}</p>` : ''}
-        ${stats ? `${ranks(stats)}<p>${number.format(stats.entries)} entries · ${number.format(stats.wins)} wins</p><h2 class="panel-title">Achievements</h2>${badges(stats.achievements)}` : ''}`;
+        ${stats ? `${ranks(stats)}<p>${number.format(stats.entries)} entries · ${number.format(stats.wins)} wins</p><h2 class="panel-title">Achievements</h2>${badges(stats.achievements)}` : ''}
+        <p><a class="link-arrow" href="/report?profile=${encodeURIComponent(path.split('/').at(-1))}">Report this profile</a></p>`;
     } catch {
       publicCard.innerHTML = '<h1 class="panel-title">Profile unavailable</h1>';
     } finally { publicCard.setAttribute('aria-busy', 'false'); }

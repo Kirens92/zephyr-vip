@@ -27,6 +27,9 @@
     try {
       const r = await fetch(`/api/giveaways/${id}/proof`); const p = await r.json();
       if (!r.ok) throw new Error(p.error);
+      const report = document.getElementById('reportDraw');
+      report.href = '/report?giveaway=' + encodeURIComponent(id);
+      report.hidden = false;
       document.getElementById('vTitle').textContent = `#${p.id} · ${p.title}`;
       if (p.status === 'open') {
         box.innerHTML = `<div class="glass pad"><h3 class="panel-title">This draw has not happened yet</h3><p class="panel-sub">The seed hash (SHA-256) is already published. After the draw we reveal the seed and you can check that it matches this hash.</p><div class="hash-demo">${esc(p.seedHash)}</div></div>`;

@@ -297,19 +297,19 @@ $('#gaForm').onsubmit = async (e) => {
 };
 
 /* ---------- auth ---------- */
-const OWNER_ONLY = ['channel', 'casinos', 'campaigns', 'leaderboard', 'live', 'team'];
 async function enter() {
   const me = await api('/api/admin/me');
   window.ADM.me = me;
   $('#gate').hidden = true; $('#app').hidden = false; $('#out').hidden = false;
-  $('#adminStreamer').hidden = false;
+  $('#adminStreamer').hidden = !me.permissions.includes('stream');
   $('#whoami').textContent = `Signed in as ${me.name} (${me.role === 'owner' ? 'owner' : 'moderator'})`;
   $$('#atabs [data-owner]').forEach((b) => (b.hidden = me.role !== 'owner'));
+  $$('#atabs [data-scope]').forEach((b) => (b.hidden = !me.permissions.includes(b.dataset.scope)));
   const flag = new URLSearchParams(location.search).get('channel');
   if (flag) { history.replaceState(null, '', '/admin'); sessionStorage.setItem('admTab', 'channel'); setTimeout(() => (flag === 'connected' ? toast('Kick channel connected') : toast('Connecting the Kick channel failed. Check the app keys and redirect URI.', 'err')), 300); }
   const linked = $$('#atabs [data-t]').find((button) => '#' + button.dataset.t === location.hash);
   let tab = linked?.dataset.t || sessionStorage.getItem('admTab') || 'stats';
-  if (me.role !== 'owner' && OWNER_ONLY.includes(tab)) tab = 'giveaways';
+  if (!$$('#atabs [data-t]').some((button) => button.dataset.t === tab && !button.hidden)) tab = 'stats';
   showTab(tab);
 }
 $('#gateForm').onsubmit = async (e) => {

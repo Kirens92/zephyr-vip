@@ -381,6 +381,63 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
     assert.ok((await json('/api/admin/campaign-reports', 200, 'GET', undefined, admin)).rows.some((row) => row.campaignId === campaign));
   });
 
+  await t.test('Admin PRO permissions, moderation and audited suspension', async () => {
+    const viewer = { Cookie: sid };
+    const reportText = 'Private reporter description for the review queue.';
+    const report = await json('/api/me/reports', 201, 'POST', { kind: 'giveaway', target: String(id), description: reportText }, viewer);
+    await json('/api/admin/reports', 401, 'GET', undefined, viewer);
+    assert.deepEqual((await json('/api/me/reports', 200, 'GET', undefined, { Cookie: 'sid=test-other-session' })).reports, []);
+    const rights = await json('/api/admin/access', 200, 'GET', undefined, admin);
+    const moderator = rights.staff.find((member) => member.username === 'test-moderator');
+    const signInMod = async () => {
+      const login = await request('/api/admin/session/login', 'POST', { username: 'test-moderator', password: 'Local test password 1' });
+      assert.equal(login.status, 200);
+      return { Cookie: cookiePair(login, 'asid') };
+    };
+    const oldMod = await signInMod();
+    await json('/api/admin/access/' + moderator.id, 200, 'PATCH', { role: 'mod', permissions: ['users', 'reports'] }, admin);
+    await json('/api/admin/me', 401, 'GET', undefined, oldMod);
+    const mod = await signInMod();
+    await json('/api/admin/giveaways', 403, 'GET', undefined, mod);
+    await json('/api/admin/points/adjust', 403, 'POST', { username: 'ExistingViewer', delta: 1 }, mod);
+    await json('/api/streamer/dashboard', 403, 'GET', undefined, mod);
+    await json('/api/admin/access', 403, 'GET', undefined, mod);
+    await json('/api/admin/monitoring', 403, 'GET', undefined, mod);
+    await json('/api/admin/audit', 403, 'GET', undefined, mod);
+    const queue = await json('/api/admin/reports?status=open', 200, 'GET', undefined, mod);
+    assert.equal(queue.reports.find((item) => item.id === report.id).description, reportText);
+    await json('/api/admin/reports/' + report.id, 400, 'PATCH', { status: 'resolved', note: '', revision: 0 }, mod);
+    await json('/api/admin/reports/' + report.id, 200, 'PATCH', { status: 'resolved', note: 'Private staff resolution.', revision: 0 }, mod);
+    await json('/api/admin/reports/' + report.id, 409, 'PATCH', { status: 'reviewing', note: '', revision: 0 }, mod);
+    const mine = (await json('/api/me/reports', 200, 'GET', undefined, viewer)).reports[0];
+    assert.equal(mine.status, 'resolved');
+    assert.equal(mine.resolution, undefined);
+    const members = await json('/api/admin/users?q=100', 200, 'GET', undefined, mod);
+    assert.equal(members.users[0].id, 1);
+    const statusPath = '/api/admin/users/1/suspension';
+    await json(statusPath, 200, 'PATCH', { mode: 'week', reason: 'Private suspension reason.' }, mod);
+    assert.ok((await json('/api/admin/users?status=suspended&q=100', 200, 'GET', undefined, mod)).users[0].suspended);
+    await json('/api/account', 401, 'GET', undefined, viewer);
+    const authenticateViewer = async (code) => {
+      const start = await request('/auth/kick/login');
+      const auth = new URL(start.headers.get('location'));
+      challenges.set(code, auth.searchParams.get('code_challenge'));
+      return await callback(auth, code, cookiePair(start, 'kick_login_state'));
+    };
+    assert.equal((await authenticateViewer('suspended-code')).headers.get('location'), '/?login=suspended');
+    await json(statusPath, 200, 'PATCH', { mode: 'restore' }, mod);
+    assert.equal((await authenticateViewer('restored-code')).headers.get('location'), '/?login=ok');
+    const log = await json('/api/admin/audit?q=suspension&status=success', 200, 'GET', undefined, admin);
+    assert.deepEqual(log.audit.map((entry) => entry.details.outcome), ['restore', 'week']);
+    assert.ok(log.audit.every((entry) => entry.actor === 'test-moderator'));
+    assert.doesNotMatch(JSON.stringify(log), /Private suspension reason/);
+    const summary = await json('/api/admin/monitoring', 200, 'GET', undefined, admin);
+    assert.equal(summary.database.ok, true);
+    assert.ok(summary.requestWindow.requests > 0);
+    const lastOwner = await json('/api/admin/team', 201, 'POST', { username: 'TestOwner', password: 'Only owner fixture', role: 'owner' }, admin);
+    await json('/api/admin/access/' + lastOwner.id, 409, 'PATCH', { role: 'mod', permissions: [] }, admin);
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { PERMISSIONS, staffPermissions } = require('./lib/admin-access');
 
 // ---------- config ----------
 function loadEnv(file) {
@@ -247,18 +248,22 @@ const cookie = (name, val, maxAgeSec) =>
 
 function currentUser(req) {
   const sid = parseCookies(req).sid; if (!sid) return null;
-  return q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now()) || null;
+  const user = q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now());
+  return user && !hooks.isAccountSuspended(user.id) ? user : null;
 }
 function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Please sign in with Kick', 'AUTH_REQUIRED'); return u; }
 function clientIp(req) { return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim(); }
 /** level 'owner' (default, safe) or 'mod'. The env ADMIN_TOKEN is always an owner (break-glass). */
 function requireAdmin(req, level = 'owner') {
   const t = req.headers['x-admin-token'] || '';
-  if (t && safeEq(t, ADMIN_TOKEN)) { req.admin = { name: 'owner (token)', role: 'owner', via: 'token' }; return req.admin; }
+  if (t && safeEq(t, ADMIN_TOKEN)) { req.admin = { name: 'owner (token)', role: 'owner', via: 'token', permissions: PERMISSIONS }; return req.admin; }
   const a = hooks.adminSession ? hooks.adminSession(req) : null;
   if (!a) throw httpErr(401, 'Unauthorized');
-  if (level === 'owner' && a.role !== 'owner') throw httpErr(403, 'This action needs the owner role', 'FORBIDDEN');
-  req.admin = a; return a;
+  req.admin = a;
+  if (a.role !== 'owner' && (level === 'owner' || !staffPermissions(req.routePath, req.method).every((p) => a.permissions.includes(p)))) {
+    throw httpErr(403, 'You do not have permission for this action', 'FORBIDDEN');
+  }
+  return a;
 }
 function csrfCheck(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
@@ -459,6 +464,7 @@ route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
     const avatar = typeof k.profile_picture === 'string' && k.profile_picture.startsWith('https://') ? k.profile_picture : null;
     const isNew = !q1('SELECT 1 x FROM users WHERE kick_id=?', String(k.user_id));
     const user = upsertUser(k.user_id, k.name, avatar);
+    if (hooks.isAccountSuspended(user.id)) return send(res, 302, '', { Location: '/?login=suspended' });
     const sid = newSession(user.id);
     const extra = hooks.afterLogin ? hooks.afterLogin(req, user, isNew) : [];
     send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cleared, cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
@@ -474,6 +480,7 @@ route('POST', /^\/auth\/dev-login$/, async (req, res) => {
   if (!/^[A-Za-z0-9_]{2,25}$/.test(username || '')) throw httpErr(400, 'Invalid username');
   const existing = q1('SELECT * FROM users WHERE lower(username)=lower(?)', username);
   const user = existing || upsertUser('dev-' + username.toLowerCase(), username, null);
+  if (hooks.isAccountSuspended(user.id)) throw httpErr(403, 'This account is suspended', 'ACCOUNT_SUSPENDED');
   const extra = hooks.afterLogin ? hooks.afterLogin(req, user, !existing) : [];
   sendJson(res, 200, { ok: true }, { 'Set-Cookie': [cookie('sid', newSession(user.id), SESSION_TTL / 1000), ...extra] });
 });
@@ -722,13 +729,14 @@ require('./lib/schedule').install(ctx);
 require('./lib/account').install(ctx);
 require('./lib/notifications').install(ctx);
 require('./lib/streamer').install(ctx);
+require('./lib/admin-pro').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
 const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
-  '/schedule': 'schedule', '/hunts/archive': 'hunts',
+  '/schedule': 'schedule', '/hunts/archive': 'hunts', '/report': 'report',
   '/streamer': 'streamer', '/streamer/dashboard': 'streamer', '/streamer/overlays': 'streamer',
   '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
   '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile', '/account/notifications': 'profile',
@@ -787,12 +795,17 @@ function renderPage404() {
   return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Page not found.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Back to home</a></div></div></section></main>`);
 }
 
-const isAdminWrite = (req, p) => req.admin && req.method !== 'GET' && (p.startsWith('/api/admin/') || p.startsWith('/api/streamer/'));
+const isAdminWrite = (req, p) => req.admin && !req.auditRecorded && req.method !== 'GET' && (p.startsWith('/api/admin/') || p.startsWith('/api/streamer/'));
 const server = http.createServer(async (req, res) => {
   let pathname = '';
   try {
     const url = new URL(req.url, BASE_URL);
     pathname = url.pathname;
+    req.routePath = pathname;
+    if (pathname.startsWith('/api/')) {
+      const start = Date.now();
+      res.once('finish', () => hooks.recordApiStatus(res.statusCode, Date.now() - start));
+    }
     let gm;
     if (req.method === 'GET' && pathname === '/healthz') { q1('SELECT 1 x'); return sendJson(res, 200, { ok: true }); }
     if (req.method === 'GET' && (gm = pathname.match(/^\/go\/(\d+)$/))) return handleGo(req, res, Number(gm[1]));

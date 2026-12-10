@@ -26,3 +26,4 @@
 .account-form input { accent-color: var(--gold); }
 .profile-bio { margin-top: 16px; white-space: pre-wrap; }
 .account-panel .av { width: 52px; height: 52px; flex: 0 0 52px; }
+#reportHistory { margin-top: 16px; }
