@@ -4,11 +4,11 @@
    inherits it. Remove the <link> in views/partials/head.html to revert.
    ===================================================================== */
 :root {
-  --bg: #09060f; --bg-2: #0f0a18;
+  --bg: #09070c; --bg-2: #100b17;
   --glass: #120c1d; --glass-2: #1c1230;
   --line: rgba(190, 150, 255, .14); --line-2: rgba(190, 150, 255, .3);
-  --text: #f4f0fb; --muted: #aaa0bd; --dim: #72678a;
-  --accent: #fbcf0e; --sand: #fbcf0e; --on-accent: #1c1400;
+  --text: #f4f0fb; --muted: #aaa0bd; --dim: #9c8eae;
+  --accent: #f3cb7c; --sand: #f3cb7c; --on-accent: #1c1400;
   --violet: #a259ff; --violet-2: #c7a5ff; --cyan: #c7a5ff; --pink: #a259ff;
   --gold: var(--accent); --neon: var(--accent);
   --grad: linear-gradient(var(--accent), var(--accent)); --grad-gold: linear-gradient(var(--accent), var(--accent));
@@ -54,7 +54,7 @@ body { background: radial-gradient(900px 520px at 85% -8%, rgba(110, 40, 220, .2
 .btn { border-radius: var(--r-sm); font-weight: 700; }
 .btn:hover:not(:disabled) { transform: none; }
 .btn-primary, .btn-gold { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled) { background: #ffdb4a; box-shadow: none; }
+.btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled) { background: #ffe5ad; box-shadow: none; }
 .btn-glass { background: transparent; border: 1px solid var(--line-2); backdrop-filter: none; }
 .btn-glass:hover:not(:disabled) { background: var(--glass-2); border-color: var(--violet-2); }
 .btn-kick { box-shadow: none; }
@@ -98,7 +98,7 @@ body { background: radial-gradient(900px 520px at 85% -8%, rgba(110, 40, 220, .2
 .fair .h-sec { font-size: clamp(26px, 3vw, 36px); margin: 0 0 20px; }
 .draw-steps { list-style: none; counter-reset: d; border-top: 1px solid var(--line); }
 .draw-steps li { counter-increment: d; position: relative; padding: 16px 0 16px 54px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 15px; }
-.draw-steps li::before { content: counter(d); position: absolute; left: 0; top: 16px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--accent); border: 1px solid rgba(251, 207, 14, .45); }
+.draw-steps li::before { content: counter(d); position: absolute; left: 0; top: 16px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--accent); border: 1px solid rgba(243, 203, 124, .45); }
 .draw-steps b { color: var(--text); }
 .draw-steps code { font-size: 12.5px; color: var(--accent); }
 .draw-steps a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -125,3 +125,11 @@ body { background: radial-gradient(900px 520px at 85% -8%, rgba(110, 40, 220, .2
   .closer { padding: 28px 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+
+@media (max-width: 560px) {
+  .site-header .bar { gap: 8px; }
+  .site-header .brand { min-width: 0; font-size: clamp(15px, 4.5vw, 19px); }
+  .site-header .brand img { width: 32px; height: 32px; flex: 0 0 32px; }
+  .site-header .brand .wm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-header .bar-right { flex: 0 0 auto; gap: 6px; }
+}

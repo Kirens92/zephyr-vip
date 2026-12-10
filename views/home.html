@@ -2,37 +2,54 @@
 <html lang="en">
 <head>
 <!--#include head-->
-<link rel="preload" as="image" href="/img/hero-bg.webp" media="(min-width: 901px)" fetchpriority="high">
+<link rel="stylesheet" href="/home.css">
 <title>{{BRAND}} | Monthly leaderboard and verifiable giveaways</title>
 <meta name="description" content="Monthly wager leaderboard and Kick giveaways. Every draw publishes its seed hash first, so you can recompute the winner yourself.">
 </head>
 <body data-page="home">
+<a class="home-skip-link" href="#main-content">Skip to content</a>
 <!--#include header-->
-<main>
-  <section class="hero">
-    <div class="container hero-grid">
+<main id="main-content">
+  <section class="hero container" aria-labelledby="home-title">
+    <picture class="hero-visual" aria-hidden="true">
+      <source media="(max-width: 640px)" srcset="/img/vip-hero-sm.webp">
+      <img src="/img/vip-hero.webp" alt="" width="1280" height="853" fetchpriority="high">
+    </picture>
+    <div class="hero-grid">
       <div class="hero-copy">
-        <p class="kicker reveal"><span id="monthLabel">This month</span> leaderboard is open</p>
-        <h1 class="reveal d1">One win a month.<br>Every draw <span class="grad">checkable.</span></h1>
-        <p class="lead reveal d2">The {{BRAND}} community runs a monthly wager leaderboard and giveaways through Kick sign-in. Before each draw we publish a hash of the seed. After it, you recompute the winner in your own browser.</p>
-        <div class="cta reveal d3">
+        <p class="kicker hero-kicker">{{BRAND}} community</p>
+        <h1 id="home-title">One win a month.<br><em>Every draw<br class="hero-break"> verifiable.</em></h1>
+        <p class="lead">Follow the monthly leaderboard, join giveaways with Kick, and verify every result in your browser.</p>
+        <div class="cta">
           <a class="btn btn-primary btn-lg" href="/giveaways">Enter a giveaway</a>
-          <a class="btn btn-glass btn-lg" href="/fair-play">How the draw works</a>
+          <a class="btn btn-glass btn-lg" href="/fair-play">How draws work</a>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="ledger-wrap">
-    <div class="container">
-      <aside class="ledger reveal d2" aria-label="Current standings">
-        <div class="ledger-pool"><span class="k">Monthly prize pool</span><b class="gold" id="pool" data-count-money>$0</b></div>
-        <div class="ledger-body">
-          <span class="k">Top 3 right now</span>
-          <div class="mini-lb" id="miniLb"><div class="skeleton" style="height:190px"></div></div>
-          <a class="link-arrow" href="/leaderboard">Full leaderboard <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
-        </div>
-      </aside>
+  <section class="home-board container" aria-labelledby="board-title">
+    <header class="board-heading">
+      <h2 id="board-title">Community dashboard</h2>
+      <span class="board-period" id="monthLabel">This month</span>
+    </header>
+    <div class="home-board-grid">
+      <section class="panel board-pool" aria-labelledby="pool-heading">
+        <h3 id="pool-heading">Monthly prize pool</h3>
+        <p class="pool-value" id="pool" data-count-money>—</p>
+        <div class="board-pool-mark" aria-hidden="true"></div>
+        <a class="link-arrow" href="/leaderboard">View prize breakdown <svg class="ic" aria-hidden="true"><use href="/icons.svg#arrow"/></svg></a>
+      </section>
+      <section class="panel board-standings" aria-labelledby="standings-heading">
+        <h3 id="standings-heading">Top 3 standings</h3>
+        <div class="mini-lb" id="miniLb"><p role="status">Loading leaderboard…</p></div>
+        <a class="link-arrow" href="/leaderboard">Full leaderboard <svg class="ic" aria-hidden="true"><use href="/icons.svg#arrow"/></svg></a>
+      </section>
+      <section class="panel board-draw" aria-labelledby="draw-heading">
+        <h3 id="draw-heading">Next draw</h3>
+        <div id="featGa"><p role="status">Loading giveaways…</p></div>
+        <a class="link-arrow" href="/giveaways">View giveaways <svg class="ic" aria-hidden="true"><use href="/icons.svg#arrow"/></svg></a>
+      </section>
     </div>
   </section>
 
@@ -47,12 +64,7 @@
   </section>
 
   <section class="section tight">
-    <div class="container two">
-      <div class="panel reveal">
-        <p class="kicker">Open now</p>
-        <h2>Next draw</h2>
-        <div id="featGa"><div class="skeleton" style="height:120px"></div></div>
-      </div>
+    <div class="container">
       <div class="panel reveal d1">
         <p class="kicker">Partners</p>
         <h2>Codes and bonuses</h2>
@@ -82,10 +94,10 @@
         <p>Change a single character and the whole hash changes. That is why a published hash cannot be quietly swapped for a different seed.</p>
         <label for="calcIn">Example seed</label>
         <input id="calcIn" type="text" value="example-seed-001" spellcheck="false" autocomplete="off" maxlength="80">
-        <label>SHA-256</label>
-        <div class="hash-demo" id="calcOut">…</div>
-        <label>Latest published hash</label>
-        <div class="hash-demo" id="hashDemo">No draw yet. The first hash is published when a giveaway is created.</div>
+        <label for="calcOut">SHA-256</label>
+        <output class="hash-demo" id="calcOut" for="calcIn" aria-live="off">…</output>
+        <p class="hash-label" id="published-hash-label">Latest published hash</p>
+        <div class="hash-demo" id="hashDemo" aria-labelledby="published-hash-label">No draw yet. The first hash is published when a giveaway is created.</div>
         <a class="link-arrow" href="/fair-play">Full method <svg class="ic"><use href="/icons.svg#arrow"/></svg></a>
       </div>
     </div>

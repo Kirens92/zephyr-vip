@@ -49,7 +49,7 @@
       a.innerHTML = `<div class="user-chip"><a class="uc-link" href="/profile" title="Your profile">${avatar(me.username, me.avatar)}<b>${esc(me.username)}</b><em class="pts">${Number(me.points || 0).toLocaleString('en-US')} pts</em></a><button id="logout">Sign out</button></div>`;
       $('#logout').onclick = async () => { await api('/auth/logout', { method: 'POST' }); location.reload(); };
     } else {
-      a.innerHTML = `<button class="btn btn-kick btn-sm" id="login">${icon('kick')}<span class="lbl">Sign in with Kick</span></button>`;
+      a.innerHTML = `<button class="btn btn-kick btn-sm" id="login" aria-label="Sign in with Kick">${icon('kick')}<span class="lbl">Sign in with Kick</span></button>`;
       $('#login').onclick = startLogin;
     }
   }
@@ -122,7 +122,9 @@
     if (String(S.lb.casino) !== 'all') qs.set('casino', S.lb.casino);
     const d = await api('/api/leaderboard' + (qs.toString() ? `?${qs}` : ''));
     S.monthEnd = d.endsAt;
-    $$('#pool').forEach((el) => { if (S.lb.pool !== d.prizePool) odometer(el, d.prizePool); });
+    $$('#pool').forEach((el) => { if (S.lb.pool === d.prizePool) return;
+      if (page === 'home') el.textContent = '$' + Number(d.prizePool).toLocaleString('en-US');
+      else odometer(el, d.prizePool); });
     S.lb.pool = d.prizePool;
     const ml = $('#monthLabel'); if (ml) ml.textContent = d.period.kind === 'month' ? d.month : d.period.label;
     S.lb.kind = d.period.kind === 'event' ? 'event' : d.period.kind;
@@ -205,8 +207,9 @@
     const f = $('#featGa');
     if (f) {
       const g = d.open[0];
-      f.innerHTML = g ? `<div class="feat-prize gold">${esc(g.prize)}</div><h3>${esc(g.title)}</h3><div class="cd-mini" data-end="${g.endsAt}" style="margin:16px 0 20px"></div>
-        <a class="btn btn-primary btn-block" href="/giveaways">Join now</a>` : `<div class="empty">No giveaway is open right now. The next one will show up here with a countdown.</div><a class="link-arrow" href="/giveaways">See ended giveaways ${icon('arrow')}</a>`;
+      f.innerHTML = g
+        ? `<div class="feat-prize gold">${esc(g.prize)}</div><p class="feat-title">${esc(g.title)}</p><div class="cd-mini" data-end="${g.endsAt}"></div>`
+        : '<div class="empty">No giveaway is open right now.</div>';
       const h = $('#hashDemo'), any = d.open[0] || d.past[0];
       if (h && any) scramble(h, `SHA-256(seed #${any.id}) = ${any.seedHash}`);
     }
@@ -442,6 +445,11 @@
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
   observe();
 
+  function setHomeLoadError(selector, message) {
+    const status = $(selector + ' [role="status"]');
+    if (status) status.textContent = message;
+  }
+
   const ready = (async function init() {
     try {
       S.app = await api('/api/state');
@@ -456,13 +464,17 @@
       if (q) history.replaceState(null, '', location.pathname);
       fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, referrer: document.referrer }), keepalive: true }).catch(() => {});
       const jobs = [];
-      if ($('#pool') || $('#lb') || $('#miniLb') || $('#monthCd')) jobs.push(loadLeaderboard());
-      if ($('#gaList') || $('#featGa')) jobs.push(loadGiveaways());
+      if ($('#pool') || $('#lb') || $('#miniLb') || $('#monthCd')) jobs.push(loadLeaderboard().catch(() => setHomeLoadError('#miniLb', 'Leaderboard temporarily unavailable.')));
+      if ($('#gaList') || $('#featGa')) jobs.push(loadGiveaways().catch(() => setHomeLoadError('#featGa', 'Giveaways temporarily unavailable.')));
       if ($('#winList') || $('#ticker')) jobs.push(loadWinners());
       if ($('#casinoList') || $('#miniCasinos')) jobs.push(loadCasinos());
       if ($('#profile')) jobs.push(loadProfile());
       await Promise.allSettled(jobs);
-    } catch (e) { toast(e.message, 'err'); }
+    } catch (e) {
+      setHomeLoadError('#miniLb', 'Leaderboard temporarily unavailable.');
+      setHomeLoadError('#featGa', 'Giveaways temporarily unavailable.');
+      toast(e.message, 'err');
+    }
   })();
 
   window.ZV = { esc, api, icon, avatar, toast, confetti, money, startLogin, observe, countTo, S, ready, fmtDate, ago };
