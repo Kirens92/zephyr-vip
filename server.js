@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { PERMISSIONS, staffPermissions } = require('./lib/admin-access');
 
 // ---------- config ----------
 function loadEnv(file) {
@@ -40,6 +41,7 @@ if (!ADMIN_TOKEN) {
 }
 const SECURE_COOKIE = BASE_URL.startsWith('https://');
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
+const OAUTH_STATE_TTL = 10 * 60 * 1000;
 
 // ---------- db ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
@@ -187,6 +189,7 @@ function drawGiveaway(id) {
     run(`UPDATE giveaways SET status='drawn', drawn_at=?, month_key=?, winner_user_id=?, entries_json=?, entries_hash=?, draw_hmac=?, draw_index=?, draw_ticket=?, draw_version=?,
          claim_status='pending', claim_deadline=?, seed_revealed=1 WHERE id=?`,
     now, mk, w.uid, JSON.stringify(eligible.map((r) => ({ k: r.kick_id, u: r.username, w: r.w }))), entriesHash, h, idx, ticket, weighted ? 2 : 1, now + claimDays() * 86400000, id);
+    hooks.notifyWin(id, w.uid, g.title);
     return { status: 'drawn', winner: w.username };
   });
   setImmediate(() => hooks.emit('draw', id, out));
@@ -232,9 +235,11 @@ function readRaw(req, limit = 512 * 1024) {
   });
 }
 function parseCookies(req) {
-  const out = {};
+  const out = Object.create(null);
   for (const part of (req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('='); if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    const i = part.indexOf('=');
+    if (i <= 0) continue;
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* skip malformed cookies */ }
   }
   return out;
 }
@@ -243,25 +248,36 @@ const cookie = (name, val, maxAgeSec) =>
 
 function currentUser(req) {
   const sid = parseCookies(req).sid; if (!sid) return null;
-  return q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now()) || null;
+  const user = q1(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?`, sha256(sid), Date.now());
+  return user && !hooks.isAccountSuspended(user.id) ? user : null;
 }
 function requireUser(req) { const u = currentUser(req); if (!u) throw httpErr(401, 'Please sign in with Kick', 'AUTH_REQUIRED'); return u; }
 function clientIp(req) { return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim(); }
 /** level 'owner' (default, safe) or 'mod'. The env ADMIN_TOKEN is always an owner (break-glass). */
 function requireAdmin(req, level = 'owner') {
   const t = req.headers['x-admin-token'] || '';
-  if (t && safeEq(t, ADMIN_TOKEN)) { req.admin = { name: 'owner (token)', role: 'owner', via: 'token' }; return req.admin; }
+  if (t && safeEq(t, ADMIN_TOKEN)) { req.admin = { name: 'owner (token)', role: 'owner', via: 'token', permissions: PERMISSIONS }; return req.admin; }
   const a = hooks.adminSession ? hooks.adminSession(req) : null;
   if (!a) throw httpErr(401, 'Unauthorized');
-  if (level === 'owner' && a.role !== 'owner') throw httpErr(403, 'This action needs the owner role', 'FORBIDDEN');
-  req.admin = a; return a;
+  req.admin = a;
+  if (a.role !== 'owner' && (level === 'owner' || !staffPermissions(req.routePath, req.method).every((p) => a.permissions.includes(p)))) {
+    throw httpErr(403, 'You do not have permission for this action', 'FORBIDDEN');
+  }
+  return a;
 }
 function csrfCheck(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
   const origin = req.headers.origin;
   if (!origin || origin !== new URL(BASE_URL).origin) {
     // allow same-host in dev (e.g. 127.0.0.1 vs localhost)
-    if (!(origin && !PROD && new URL(origin).port === String(PORT))) throw httpErr(403, 'Bad origin');
+    let localDev = false;
+    if (origin && !PROD) {
+      try {
+        const u = new URL(origin);
+        localDev = u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) && u.port === String(PORT);
+      } catch { /* reject malformed origins below */ }
+    }
+    if (!localDev) throw httpErr(403, 'Bad origin');
   }
 }
 const buckets = new Map();
@@ -391,46 +407,67 @@ route('GET', /^\/api\/giveaways\/(\d+)\/proof$/, (req, res, m) => {
 });
 
 // ----- auth -----
+const kickStateCookie = (kind) => kind === 'channel' ? 'kick_channel_state' : 'kick_login_state';
+function beginKickOAuth(kind, scope) {
+  const state = rnd(24), verifier = rnd(48), now = Date.now();
+  run('DELETE FROM oauth_states WHERE created_at<=?', now - OAUTH_STATE_TTL);
+  run('INSERT INTO oauth_states(state,verifier,created_at,kind) VALUES(?,?,?,?)', state, verifier, now, kind);
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const url = new URL(`${KICK_ID_URL}/oauth/authorize`);
+  url.search = new URLSearchParams({
+    client_id: KICK_ID, response_type: 'code', redirect_uri: `${BASE_URL}/auth/kick/callback`,
+    scope, code_challenge: challenge, code_challenge_method: 'S256', state,
+  }).toString();
+  return { url: url.toString(), stateCookie: cookie(kickStateCookie(kind), state, OAUTH_STATE_TTL / 1000) };
+}
+
 route('GET', /^\/auth\/kick\/login$/, (req, res) => {
   if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   rateLimit(req, 'login', 30, 60000);
-  const state = rnd(24), verifier = rnd(48);
-  run('DELETE FROM oauth_states WHERE created_at<?', Date.now() - 600000);
-  run('INSERT INTO oauth_states(state,verifier,created_at) VALUES(?,?,?)', state, verifier, Date.now());
-  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  const u = new URL(`${KICK_ID_URL}/oauth/authorize`);
-  u.search = new URLSearchParams({
-    client_id: KICK_ID, response_type: 'code', redirect_uri: `${BASE_URL}/auth/kick/callback`,
-    scope: 'user:read', code_challenge: challenge, code_challenge_method: 'S256', state,
-  }).toString();
-  send(res, 302, '', { Location: u.toString() });
+  const { url, stateCookie } = beginKickOAuth('login', 'user:read');
+  send(res, 302, '', { Location: url, 'Set-Cookie': stateCookie, 'Cache-Control': 'no-store' });
 });
 
 route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
   if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   const code = url.searchParams.get('code'), state = url.searchParams.get('state');
-  const st = state && q1('SELECT * FROM oauth_states WHERE state=?', state);
-  if (!code || !st) return send(res, 302, '', { Location: '/?login=error' });
-  run('DELETE FROM oauth_states WHERE state=?', state);
+  const kind = state && q1('SELECT kind FROM oauth_states WHERE state=?', state)?.kind;
+  const cookieName = kickStateCookie(kind);
+  if (!state || !kind || !safeEq(parseCookies(req)[cookieName] || '', state)) {
+    return send(res, 302, '', { Location: '/?login=error', 'Cache-Control': 'no-store' });
+  }
+  const st = q1('DELETE FROM oauth_states WHERE state=? AND created_at>? RETURNING verifier,kind', state, Date.now() - OAUTH_STATE_TTL);
+  const cleared = cookie(cookieName, '', 0);
+  res.setHeader('Set-Cookie', cleared);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!code || !st) return send(res, 302, '', { Location: kind === 'channel' ? '/admin?channel=error' : '/?login=error' });
   if (st.kind === 'channel' && hooks.channelCallback) return hooks.channelCallback(res, code, st.verifier);
   try {
-    const tok = await fetch(`${KICK_ID_URL}/oauth/token`, {
+    const tokenResponse = await fetch(`${KICK_ID_URL}/oauth/token`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({
         grant_type: 'authorization_code', client_id: KICK_ID, client_secret: KICK_SECRET,
         redirect_uri: `${BASE_URL}/auth/kick/callback`, code_verifier: st.verifier, code,
       }),
-    }).then((r) => r.json());
+    });
+    if (!tokenResponse.ok) throw new Error(`token request failed (${tokenResponse.status})`);
+    const tok = await tokenResponse.json();
     if (!tok.access_token) throw new Error('no token');
-    const info = await fetch(`${KICK_API}/public/v1/users`, { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
+    const userResponse = await fetch(`${KICK_API}/public/v1/users`, {
+      headers: { Authorization: `Bearer ${tok.access_token}` }, signal: AbortSignal.timeout(10000),
+    });
+    if (!userResponse.ok) throw new Error(`user request failed (${userResponse.status})`);
+    const info = await userResponse.json();
     const k = info?.data?.[0];
     if (!k?.user_id || !k?.name) throw new Error('no user');
     const avatar = typeof k.profile_picture === 'string' && k.profile_picture.startsWith('https://') ? k.profile_picture : null;
     const isNew = !q1('SELECT 1 x FROM users WHERE kick_id=?', String(k.user_id));
     const user = upsertUser(k.user_id, k.name, avatar);
+    if (hooks.isAccountSuspended(user.id)) return send(res, 302, '', { Location: '/?login=suspended' });
     const sid = newSession(user.id);
     const extra = hooks.afterLogin ? hooks.afterLogin(req, user, isNew) : [];
-    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
+    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cleared, cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
   } catch (e) {
     console.error('[kick oauth]', e.message);
     send(res, 302, '', { Location: '/?login=error' });
@@ -443,6 +480,7 @@ route('POST', /^\/auth\/dev-login$/, async (req, res) => {
   if (!/^[A-Za-z0-9_]{2,25}$/.test(username || '')) throw httpErr(400, 'Invalid username');
   const existing = q1('SELECT * FROM users WHERE lower(username)=lower(?)', username);
   const user = existing || upsertUser('dev-' + username.toLowerCase(), username, null);
+  if (hooks.isAccountSuspended(user.id)) throw httpErr(403, 'This account is suspended', 'ACCOUNT_SUSPENDED');
   const extra = hooks.afterLogin ? hooks.afterLogin(req, user, !existing) : [];
   sendJson(res, 200, { ok: true }, { 'Set-Cookie': [cookie('sid', newSession(user.id), SESSION_TTL / 1000), ...extra] });
 });
@@ -468,7 +506,11 @@ route('POST', /^\/api\/admin\/giveaways$/, async (req, res) => {
   if (!title || !prize) throw httpErr(400, 'Title and prize are required');
   if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 10000) throw httpErr(400, 'End date must be in the future');
   if (b.kind === 'keyword' && !/^[\p{L}\p{N}!_\-]{2,40}$/u.test(String(b.keyword || '').trim())) throw httpErr(400, 'Enter a keyword of 2-40 letters or numbers');
-  const newId = createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0, kind: b.kind === 'keyword' ? 'keyword' : 'standard', keyword: String(b.keyword || ''), weighted: Boolean(b.weighted) });
+  const newId = tx(() => {
+    const id = createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0, kind: b.kind === 'keyword' ? 'keyword' : 'standard', keyword: String(b.keyword || ''), weighted: Boolean(b.weighted) });
+    hooks.notifyGiveaway(id, title);
+    return id;
+  });
   setImmediate(() => hooks.emit('giveaway:new', newId));
   sendJson(res, 201, { id: newId });
 });
@@ -486,7 +528,7 @@ route('POST', /^\/api\/admin\/giveaways\/(\d+)\/cancel$/, (req, res, m) => {
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayKey = (ms) => dayFmt.format(new Date(ms));
 const BOT_RE = /bot|crawl|spider|slurp|headless|preview|curl|wget|python-requests|monitor|facebookexternalhit/i;
-const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/hunts', '/shop', '/community', '/responsible-gambling', '/casino', '/verify', '/terms', '/privacy']);
+const TRACK_PATHS = new Set(['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile', '/hunts', '/shop', '/community', '/schedule', '/responsible-gambling', '/casino', '/verify', '/terms', '/privacy']);
 
 // Privacy-friendly visitor id: salted daily hash of IP+UA. Raw IP is never stored.
 function visitorId(req) {
@@ -494,10 +536,10 @@ function visitorId(req) {
   return sha256(`${ADMIN_TOKEN}|${dayKey(Date.now())}|${ip}|${req.headers['user-agent'] || ''}`).slice(0, 16);
 }
 const isBot = (req) => !req.headers['user-agent'] || BOT_RE.test(req.headers['user-agent']);
-function logEvent(req, type, refId, pagePath, referrer) {
+function logEvent(req, type, refId, pagePath, referrer, campaignId = null) {
   const now = Date.now();
-  return Number(run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer) VALUES(?,?,?,?,?,?,?)',
-    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null).lastInsertRowid);
+  return Number(run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer,campaign_id) VALUES(?,?,?,?,?,?,?,?)',
+    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null, campaignId).lastInsertRowid);
 }
 
 // ---------- geo + responsible-gambling gating for casino promotions ----------
@@ -522,13 +564,19 @@ function cleanCasino(b) {
   const name = String(b.name || '').trim().slice(0, 60);
   const url = String(b.url || '').trim().slice(0, 2000);
   let logo = String(b.logo || '').trim().slice(0, 500);
+  const termsUrl = String(b.termsUrl ?? b.terms_url ?? '').trim().slice(0, 2000);
   if (!name) throw httpErr(400, 'Name is required');
   try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw 0; } catch { throw httpErr(400, 'Referral link must be a valid http(s) URL'); }
   if (logo && !/^\/uploads\/[a-f0-9]{16,}\.(png|jpg|webp)$/.test(logo)) {
     try { if (new URL(logo).protocol !== 'https:') throw 0; } catch { throw httpErr(400, 'Logo: upload a file or provide an https URL'); }
   }
+  if (termsUrl) {
+    try { const u = new URL(termsUrl); if (u.protocol !== 'https:' || u.username || u.password) throw 0; }
+    catch { throw httpErr(400, 'Operator terms must use an HTTPS URL'); }
+  }
   return {
-    name, url, logo, bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
+    name, url, logo, termsUrl, keepTermsUrl: b.termsUrl === undefined && b.terms_url === undefined,
+    bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
     description: String(b.description || '').trim().slice(0, 300), sort: Math.trunc(Number(b.sort)) || 0, active: b.active === false || b.active === 0 ? 0 : 1,
     license: String(b.license || '').trim().slice(0, 120), min_deposit: String(b.minDeposit ?? b.min_deposit ?? '').trim().slice(0, 60), wagering: String(b.wagering || '').trim().slice(0, 120),
     payout_speed: String(b.payoutSpeed ?? b.payout_speed ?? '').trim().slice(0, 80), kyc: String(b.kyc || '').trim().slice(0, 120),
@@ -553,25 +601,31 @@ route('POST', /^\/api\/track$/, async (req, res) => {
 route('GET', /^\/api\/casinos$/, (req, res) => {
   const me = currentUser(req);
   const global = promoBlock(req, me, null);
+  const offers = global ? null : hooks.partnerOffers();
   const rows = global ? [] : q('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,payout_speed,blocked_countries FROM casinos WHERE active=1 ORDER BY sort ASC, id ASC')
-    .filter((c) => !promoBlock(req, me, c)).map(({ blocked_countries, ...c }) => c);
+    .filter((c) => !promoBlock(req, me, c)).map(({ blocked_countries, ...c }) => ({
+      ...c, campaigns: (offers.get(c.id) || []).map(({ id, title, code, endsAt }) => ({ id, title, code, endsAt })),
+    }));
   sendJson(res, 200, { casinos: rows, blocked: global, country: countryOf(req) });
 });
 route('GET', /^\/api\/casinos\/(\d+)$/, (req, res, m) => {
-  const c = q1('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,wagering,payout_speed,kyc,pros,cons,details,blocked_countries FROM casinos WHERE id=? AND active=1', Number(m[1]));
+  const c = q1('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,wagering,payout_speed,kyc,pros,cons,details,blocked_countries,profile_updated_at,terms_url FROM casinos WHERE id=? AND active=1', Number(m[1]));
   if (!c) throw httpErr(404, 'Casino not found');
   const blocked = promoBlock(req, currentUser(req), c);
   if (blocked) return sendJson(res, 200, { blocked });
   const { blocked_countries, ...pub } = c;
-  sendJson(res, 200, { casino: { ...pub, pros: pub.pros.split('\n').filter(Boolean), cons: pub.cons.split('\n').filter(Boolean) } });
+  sendJson(res, 200, { casino: {
+    ...pub, pros: pub.pros.split('\n').filter(Boolean), cons: pub.cons.split('\n').filter(Boolean),
+    restrictedCountries: csvCodes(blocked_countries), campaigns: hooks.partnerOffers().get(c.id) || [],
+  } });
 });
-function handleGo(req, res, id) {
+function handleGo(req, res, id, campaign = null) {
   const c = q1('SELECT url, blocked_countries, sub_param FROM casinos WHERE id=? AND active=1', id);
   if (!c) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   if (promoBlock(req, currentUser(req), c)) return send(res, 302, '', { Location: '/partners?blocked=1', 'Cache-Control': 'no-store' });
-  const clickId = isBot(req) ? null : logEvent(req, 'click', id, null, null);
-  let dest = c.url;
-  if (c.sub_param && clickId) { try { const u = new URL(c.url); u.searchParams.set(c.sub_param, String(clickId)); dest = u.toString(); } catch { /* keep plain url */ } }
+  const clickId = isBot(req) ? null : logEvent(req, 'click', id, null, null, campaign?.id ?? null);
+  let dest = campaign?.target || c.url;
+  if (c.sub_param && clickId) { try { const u = new URL(dest); u.searchParams.set(c.sub_param, String(clickId)); dest = u.toString(); } catch { /* keep plain url */ } }
   send(res, 302, '', { Location: dest, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
 }
 
@@ -588,16 +642,17 @@ route('GET', /^\/api\/admin\/casinos$/, (req, res) => {
 route('POST', /^\/api\/admin\/casinos$/, async (req, res) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run(`INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at,license,min_deposit,wagering,payout_speed,kyc,rating,pros,cons,details,blocked_countries,sub_param,postback_secret)
-                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Date.now(), c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, rnd(18));
+  const now = Date.now();
+  const r = run(`INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at,license,min_deposit,wagering,payout_speed,kyc,rating,pros,cons,details,blocked_countries,sub_param,postback_secret,terms_url,profile_updated_at)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, now, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, rnd(18), c.termsUrl, now);
   sendJson(res, 201, { id: Number(r.lastInsertRowid) });
 });
 route('PUT', /^\/api\/admin\/casinos\/(\d+)$/, async (req, res, m) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run(`UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=?,license=?,min_deposit=?,wagering=?,payout_speed=?,kyc=?,rating=?,pros=?,cons=?,details=?,blocked_countries=?,sub_param=? WHERE id=?`,
-    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, Number(m[1]));
+  const r = run(`UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=?,license=?,min_deposit=?,wagering=?,payout_speed=?,kyc=?,rating=?,pros=?,cons=?,details=?,blocked_countries=?,sub_param=?,terms_url=COALESCE(?,terms_url),profile_updated_at=? WHERE id=?`,
+    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, c.keepTermsUrl ? null : c.termsUrl, Date.now(), Number(m[1]));
   if (!r.changes) throw httpErr(404, 'Not found');
   sendJson(res, 200, { ok: true });
 });
@@ -658,22 +713,33 @@ route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
 
 // ---------- feature modules ----------
 const ctx = {
-  db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit,
+  db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit, beginKickOAuth,
   monthKey, monthEndsAt, dayKey, sha256, rnd, safeEq, upsertUser, addColumn, wonThisMonth, hooks, DB_FILE, clientIp, parseCookies, cookie, countryOf, promoBlock, csvCodes, createGiveaway, drawGiveaway, logEvent, isBot, MIME,
   env: { BRAND, PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
 };
 require('./lib/kick').install(ctx);
 require('./lib/casino').install(ctx);
+require('./lib/campaigns').install(ctx);
 require('./lib/live').install(ctx);
 require('./lib/engage').install(ctx);
+require('./lib/hunt-center').install(ctx);
 require('./lib/prizes').install(ctx);
 require('./lib/trust').install(ctx);
+require('./lib/schedule').install(ctx);
+require('./lib/account').install(ctx);
+require('./lib/notifications').install(ctx);
+require('./lib/streamer').install(ctx);
+require('./lib/admin-pro').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
 const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
+  '/schedule': 'schedule', '/hunts/archive': 'hunts', '/report': 'report',
+  '/streamer': 'streamer', '/streamer/dashboard': 'streamer', '/streamer/overlays': 'streamer',
+  '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
+  '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile', '/account/notifications': 'profile',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
 };
 const tplCache = new Map();
@@ -681,16 +747,34 @@ function renderPage(name) {
   if (PROD && tplCache.has(name)) return tplCache.get(name);
   let html = fs.readFileSync(path.join(VIEWS, `${name}.html`), 'utf8');
   html = html.replace(/<!--#include ([a-z-]+)-->/g, (m, n) => fs.readFileSync(path.join(VIEWS, 'partials', `${n}.html`), 'utf8'));
+  html = html.replace('<!--#dev-login-->', DEV_LOGIN ? fs.readFileSync(path.join(VIEWS, 'partials', 'dev-login.html'), 'utf8') : '');
   html = html.replace(/\{\{BRAND\}\}/g, BRAND.replace(/[<>&"']/g, ''));
   html = html.replace(/\{\{BASE_URL\}\}/g, String(BASE_URL || '').replace(/\/$/, '').replace(/[<>&"']/g, ''));
   html = html.replace(/\{\{BRAND_HTML\}\}/g, (() => { const b = BRAND.replace(/[<>&"']/g, ''); const m = /^(.*?)(hub)$/i.exec(b); return m && m[1] ? `${m[1]}<em>${m[2]}</em>` : b; })());
   if (PROD) tplCache.set(name, html);
   return html;
 }
-function serveStatic(req, res, pathname) {
+function serveStatic(req, res, pathname, query) {
   const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  const publicProfile = clean.match(/^\/user\/([a-z0-9_-]+)$/);
+  if (publicProfile && hooks.hasPublicProfile(publicProfile[1])) {
+    return send(res, 200, renderPage('public-profile'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+  }
+  const huntDetail = clean.match(/^\/hunts\/(\d+)$/);
+  if (huntDetail && Number.isSafeInteger(Number(huntDetail[1])) && q1('SELECT id FROM hunts WHERE id=?', Number(huntDetail[1]))) {
+    return send(res, 200, renderPage('hunt-detail'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+  }
   const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : /^\/casino\/\d+$/.test(clean) ? 'casino' : null);
-  if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+  if (view) {
+    const headers = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' };
+    const csp = SEC_HEADERS['Content-Security-Policy'];
+    if (view === 'streamer') headers['Content-Security-Policy'] = csp.replace("frame-src ", "frame-src 'self' ");
+    if (view === 'overlay' && query.get('preview') === '1') {
+      headers['X-Frame-Options'] = 'SAMEORIGIN';
+      headers['Content-Security-Policy'] = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+    }
+    return send(res, 200, renderPage(view), headers);
+  }
   const full = path.normalize(path.join(PUB, clean.slice(1)));
   if (!full.startsWith(PUB + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
     return send(res, 404, renderPage404(), { 'Content-Type': MIME['.html'] });
@@ -711,15 +795,25 @@ function renderPage404() {
   return renderPage('home').replace(/<main>[\s\S]*<\/main>/, `<main><section class="page-hero"><div class="container"><h1>404</h1><p>Page not found.</p><div class="cta" style="justify-content:center;margin-top:24px"><a class="btn btn-primary" href="/">Back to home</a></div></div></section></main>`);
 }
 
-const isAdminWrite = (req, p) => req.admin && req.method !== 'GET' && p.startsWith('/api/admin/');
+const isAdminWrite = (req, p) => req.admin && !req.auditRecorded && req.method !== 'GET' && (p.startsWith('/api/admin/') || p.startsWith('/api/streamer/'));
 const server = http.createServer(async (req, res) => {
   let pathname = '';
   try {
     const url = new URL(req.url, BASE_URL);
     pathname = url.pathname;
+    req.routePath = pathname;
+    if (pathname.startsWith('/api/')) {
+      const start = Date.now();
+      res.once('finish', () => hooks.recordApiStatus(res.statusCode, Date.now() - start));
+    }
     let gm;
     if (req.method === 'GET' && pathname === '/healthz') { q1('SELECT 1 x'); return sendJson(res, 200, { ok: true }); }
     if (req.method === 'GET' && (gm = pathname.match(/^\/go\/(\d+)$/))) return handleGo(req, res, Number(gm[1]));
+    if (req.method === 'GET' && (gm = pathname.match(/^\/go\/offer\/(\d+)$/))) {
+      const campaign = hooks.activeCampaign(Number(gm[1]));
+      if (!campaign) return send(res, 404, 'Offer unavailable', { 'Cache-Control': 'no-store' });
+      return handleGo(req, res, campaign.casino_id, campaign);
+    }
     if (req.method === 'GET' && (gm = pathname.match(/^\/r\/([A-Za-z0-9]{4,20})$/)) && hooks.referral) return hooks.referral(req, res, gm[1]);
     if (req.method === 'GET' && (gm = pathname.match(/^\/uploads\/([a-f0-9]{16,}\.(png|jpg|webp))$/))) {
       const f = path.join(__dirname, 'data', 'uploads', gm[1]);
@@ -741,7 +835,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-    serveStatic(req, res, pathname);
+    serveStatic(req, res, pathname, url.searchParams);
   } catch (e) {
     const status = e.status || 500;
     if (status === 500) console.error(e);

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<link rel="stylesheet" href="/schedule.css">
+<title>Stream schedule | {{BRAND}}</title>
+<meta name="description" content="See upcoming streams, Q&amp;As and community events. Save an event to your calendar or mark it as interesting with Kick.">
+</head>
+<body data-page="schedule">
+<!--#include header-->
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <h1>Stream <span class="grad">schedule</span></h1>
+      <p>Upcoming streams, Q&amp;As and community events. Times are shown in your time zone.</p>
+    </div>
+  </section>
+  <section class="section tight" aria-label="Scheduled events">
+    <div class="container">
+      <p class="empty" id="scheduleStatus" role="status">Loading the stream schedule…</p>
+      <div id="scheduleList" class="schedule-list"></div>
+      <noscript><p>Enable JavaScript to load the schedule.</p></noscript>
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+<script src="/schedule.js" defer></script>
+</body>
+</html>

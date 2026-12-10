@@ -4,20 +4,78 @@
 <!--#include head-->
 <title>Your profile | {{BRAND}}</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="/account.css">
+<link rel="stylesheet" href="/notifications.css">
 </head>
 <body data-page="profile">
 <!--#include header-->
 <main>
-  <section class="page-hero">
+  <section class="page-hero" id="accountIntro">
     <div class="container">
       <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#users"/></svg></div>
       <h1 class="reveal d1">Your <span class="grad">profile</span></h1>
       <p class="reveal d2">Points, giveaway status and your linked casino accounts in one place.</p>
     </div>
   </section>
-  <section class="section tight"><div class="container"><div id="profile"><div class="skeleton"></div></div><div id="profileExtra"></div></div></section>
+  <section class="section tight"><div class="container">
+    <nav class="account-nav" id="accountNav" aria-label="Your account" hidden>
+      <a href="/account/profile">Overview</a>
+      <a href="/account/activity">Activity</a>
+      <a href="/account/points">Points</a>
+      <a href="/account/achievements">Achievements</a>
+      <a href="/account/notifications" id="accountInboxLink">Notifications <span class="inbox-badge" id="inboxBadge" hidden></span></a>
+      <a href="/account/settings">Profile settings</a>
+    </nav>
+    <div id="accountOverview"><div id="profile"><div class="skeleton"></div></div><div id="profileExtra"></div></div>
+    <section class="glass pad account-panel" id="accountPanel" hidden aria-labelledby="accountHeading">
+      <h2 class="panel-title" id="accountHeading"></h2>
+      <div id="accountContent" aria-busy="true"><p role="status">Loading your account…</p></div>
+    </section>
+    <section id="accountInbox" hidden aria-labelledby="inboxTitle">
+      <header class="inbox-hero">
+        <picture class="inbox-art">
+          <source media="(max-width: 640px)" srcset="/img/inbox-bell-sm.webp">
+          <img src="/img/inbox-bell.webp" alt="" width="900" height="600" loading="lazy" decoding="async">
+        </picture>
+        <div class="inbox-hero-copy">
+          <h1 id="inboxTitle">Notifications</h1>
+          <p>Giveaways, your wins and what’s coming up on stream.</p>
+        </div>
+      </header>
+      <div class="inbox-columns">
+        <section class="inbox-card" aria-labelledby="inboxUpdates">
+          <header class="inbox-toolbar">
+            <h2 id="inboxUpdates">Updates <span id="inboxUnread"></span></h2>
+            <div class="inbox-toolbar-actions">
+              <button type="button" class="btn btn-glass btn-sm" id="inboxReadAll" disabled>Mark all as read</button>
+              <a class="btn btn-glass btn-sm inbox-preferences-link" href="#inboxSettings">Preferences</a>
+            </div>
+          </header>
+          <div id="inboxFeed" aria-busy="true">
+            <ul id="inboxList"></ul>
+            <p class="inbox-empty" id="inboxState" role="status">Loading notifications…</p>
+          </div>
+          <button type="button" class="btn btn-glass btn-sm" id="inboxMore" hidden>Load earlier updates</button>
+        </section>
+        <section class="inbox-card inbox-preferences" aria-labelledby="inboxSettings">
+          <h2 id="inboxSettings" tabindex="-1">Preferences</h2>
+          <p>Turn off any type to hide it from your inbox and unread count.</p>
+          <form id="inboxForm">
+            <fieldset disabled>
+              <label class="inbox-option" data-kind="giveaway"><span>Giveaways<small>New contests</small></span><input type="checkbox" class="inbox-switch" name="giveaway" role="switch"></label>
+              <label class="inbox-option" data-kind="win"><span>My wins<small>When you’re selected as a winner</small></span><input type="checkbox" class="inbox-switch" name="win" role="switch"></label>
+              <label class="inbox-option" data-kind="stream"><span>Stream events<small>New events, reschedules and cancellations</small></span><input type="checkbox" class="inbox-switch" name="stream" role="switch"></label>
+              <button type="submit" class="btn btn-primary btn-sm">Save preferences</button>
+            </fieldset>
+          </form>
+        </section>
+      </div>
+    </section>
+  </div></section>
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/account.js" defer></script>
+<script src="/notifications.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#include head-->
+<link rel="stylesheet" href="/account.css">
+<meta name="robots" content="noindex">
+<title>Report a problem | {{BRAND}}</title>
+</head>
+<body data-page="report">
+<!--#include header-->
+<main class="container section">
+  <section class="glass pad account-panel" aria-labelledby="reportTitle">
+    <h1 class="panel-title" id="reportTitle">Report a problem</h1>
+    <p id="reportStatus" role="status">Checking your account…</p>
+    <button class="btn btn-kick" id="reportLogin" type="button" hidden>Sign in with Kick</button>
+    <form class="account-form" id="reportForm" hidden>
+      <p id="reportSubject"></p>
+      <label for="reportDescription">What happened?</label>
+      <textarea id="reportDescription" required minlength="10" maxlength="1000" rows="5"></textarea>
+      <button class="btn btn-primary" type="submit">Send report</button>
+    </form>
+  </section>
+  <section class="glass pad account-panel" id="reportHistory" aria-label="Your previous reports" hidden>
+    <h2 class="panel-title">Your reports</h2>
+    <ul class="account-list" id="myReports"></ul>
+  </section>
+</main>
+<!--#include footer-->
+<script src="/app.js" defer></script>
+<script src="/report.js" defer></script>
+</body>
+</html>

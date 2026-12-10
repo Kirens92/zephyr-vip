@@ -2,24 +2,20 @@
 <html lang="en">
 <head>
 <!--#include head-->
-<title>Casino review | {{BRAND}}</title>
-<meta name="description" content="Honest casino review: license, bonus terms, payout speed, pros and cons.">
+<title>Partner profile | {{BRAND}}</title>
+<meta name="description" content="Partner details, active promotions and operator terms.">
+<link rel="stylesheet" href="/partners.css">
 </head>
 <body data-page="casino">
 <!--#include header-->
 <main>
-  <section class="page-hero">
-    <div class="container">
-      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#gem"/></svg></div>
-      <h1 class="reveal d1">Casino <span class="grad">review</span></h1>
-      <p class="reveal d2">Everything you should know before you sign up.</p>
-    </div>
+  <section class="container partner-profile">
+    <nav class="partner-back" aria-label="Partner directory"><a href="/partners">All partners</a></nav>
+    <div id="partnerProfile" aria-busy="true"><p role="status">Loading partner profile…</p></div>
   </section>
-  <section class="section tight"><div class="container">
-    <div id="casinoBox"><div class="skeleton"></div></div>
-  </div></section>
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/partners.js" defer></script>
 </body>
 </html>

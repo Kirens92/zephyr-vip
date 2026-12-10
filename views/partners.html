@@ -3,27 +3,28 @@
 <head>
 <!--#include head-->
 <title>Partners and bonuses | {{BRAND}}</title>
-<meta name="description" content="Recommended casinos, welcome bonuses and promo codes. Affiliate links.">
+<meta name="description" content="Partner profiles, active promotions and published terms.">
+<link rel="stylesheet" href="/partners.css">
 </head>
 <body data-page="partners">
 <!--#include header-->
 <main>
-  <section class="page-hero">
-    <div class="container">
-      <div class="ph-icon reveal"><svg class="ic"><use href="/icons.svg#gem"/></svg></div>
-      <h1 class="reveal d1">Partners and <span class="grad">bonuses</span></h1>
-      <p class="reveal d2">Sign up through our link and use the code to claim your bonus and count towards the leaderboard.</p>
+  <section class="container partner-directory">
+    <header class="partner-page-head">
+      <h1>Partners &amp; <em>promotions</em></h1>
+      <p>Operator profiles, current offers and promo codes.</p>
+    </header>
+    <div id="partnerNotice" role="status"></div>
+    <div class="partner-controls" id="partnerControls" hidden>
+      <label>Search partners, offers or codes <input id="partnerSearch" type="search" maxlength="100" placeholder="Search partners"></label>
+      <p id="partnerCount" role="status"></p>
     </div>
-  </section>
-  <section class="section tight">
-    <div class="container">
-      <div id="promoNotice"></div>
-      <div class="partners" id="casinoList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-      <p class="disclaimer">Affiliate links: we may earn a commission for registrations at no extra cost to you. Offers and bonuses can change and the terms are set by the operator. 18+. Please play responsibly.</p>
-    </div>
+    <div id="partnerDirectory" aria-busy="true"><p role="status">Loading partners…</p></div>
+    <p class="partner-disclosure">Affiliate links may earn us a commission. Offers are subject to operator terms. 18+ · <a href="/responsible-gambling">Responsible gambling</a></p>
   </section>
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/partners.js" defer></script>
 </body>
 </html>

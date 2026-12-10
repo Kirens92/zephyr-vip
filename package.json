@@ -4,6 +4,6 @@
   "private": true,
   "description": "Streamer leaderboard & giveaway platform with Kick login and provably-fair draws",
   "main": "server.js",
-  "scripts": { "start": "node --no-warnings server.js" },
+  "scripts": { "start": "node --no-warnings server.js", "test": "node --no-warnings --test" },
   "engines": { "node": ">=22.5" }
 }

@@ -94,34 +94,6 @@
     }));
     observe();
   }
-  function nowPlaying(h) {
-    const cur = h.bonuses.find((b) => b.id === h.current); if (!cur) return '';
-    const next = h.bonuses.filter((b) => b.win == null && b.id !== cur.id).slice(0, 6);
-    const c = esc(h.currency);
-    const meta = [cur.provider && esc(cur.provider), cur.rtp != null && `RTP ${num(cur.rtp)}%`, cur.volatility && esc(cur.volatility), cur.maxWin && `max ${esc(cur.maxWin)}`].filter(Boolean).join(' · ');
-    return `<div class="nowplay"><img class="np-cover" src="${esc(cur.cover)}" alt="${esc(cur.game)}"><div class="np-info"><span class="np-tag"><i class="dot"></i> Now playing</span><h4>${esc(cur.game)}</h4>${cur.providerLogo ? `<img class="np-prov" src="${esc(cur.providerLogo)}" alt="${esc(cur.provider)}">` : ''}<p>${meta}</p><div class="np-bet">Bet ${c}${num(cur.bet)} · #${cur.pos} of ${h.stats.count}</div></div>
-      ${next.length ? `<div class="np-next"><span>Up next</span><div>${next.map((b) => `<figure title="${esc(b.game)}"><img src="${esc(b.cover)}" alt="${esc(b.game)}" loading="lazy"><figcaption>${esc(b.game)}</figcaption></figure>`).join('')}</div></div>` : ''}</div>`;
-  }
-  function huntCard(h, full) {
-    const s = h.stats, c = esc(h.currency);
-    const stat = (v, l, cls = '') => `<div class="hstat ${cls}"><b>${v}</b><span>${l}</span></div>`;
-    return `<article class="glass pad reveal hunt"><div class="pred-head"><h3>${esc(h.title)}</h3><span class="status-pill ${h.status === 'active' ? 'ok' : ''}">${h.status === 'active' ? '<i class="dot"></i> In progress' : 'Finished'}</span></div>
-      <div class="hunt-stats">${stat(`${s.opened}/${s.count}`, 'bonuses opened')}${stat(c + num(h.startBalance), 'start balance')}${stat(c + num(s.totalBet), 'total bets')}${stat(c + num(s.wins), 'won so far', 'gold')}${stat(s.avgX + 'x', 'average multiplier')}
-        ${s.breakEvenX != null ? stat(s.breakEvenX + 'x', 'needed to break even', 'cyan') : stat((s.profit >= 0 ? '+' : '') + c + num(s.profit), 'result', s.profit >= 0 ? 'green' : 'red')}</div>
-      ${s.best ? `<p class="mono">Best so far: ${esc(s.best.game)} at ${s.best.x}x (${c}${num(s.best.win)})</p>` : ''}
-      <div class="progress"><i style="width:${s.count ? Math.round((s.opened / s.count) * 100) : 0}%"></i></div>
-      ${full && h.status === 'active' ? nowPlaying(h) : ''}
-      ${full ? `<div class="table"><div class="row head hrow"><span>#</span><span>Game</span><span>Bet</span><span>Win</span><span>Multiplier</span></div>${h.bonuses.map((b) => `<div class="row hrow ${b.win == null ? 'pending' : ''} ${b.id === h.current ? 'current' : ''}"><span class="rk">${b.pos}</span><span class="gcell"><img class="gthumb" src="${esc(b.cover)}" alt="" loading="lazy"><span class="gname"><b>${esc(b.game)}</b>${b.provider ? `<small>${esc(b.provider)}</small>` : ''}</span></span><span>${c}${num(b.bet)}</span><span>${b.win == null ? '–' : c + num(b.win)}</span><span class="${b.x >= 100 ? 'gold' : b.x >= 20 ? 'cyan' : ''}">${b.x == null ? '–' : b.x + 'x'}</span></div>`).join('')}</div>` : `<button class="btn btn-glass btn-sm" data-hunt="${h.id}">View all bonuses</button>`}</article>`;
-  }
-  async function hunts() {
-    const box = $('#huntBox'); const { hunts: list, activeId } = await api('/api/hunts');
-    if (!list.length) { box.innerHTML = empty('No bonus hunts yet. The next one will appear here live.'); return; }
-    const first = list.find((h) => h.id === activeId) || list[0];
-    const full = (await api(`/api/hunts/${first.id}`)).hunt;
-    box.innerHTML = huntCard(full, true) + (list.length > 1 ? `<h3 class="panel-title" style="margin-top:34px">Previous hunts</h3><div class="cards" id="oldHunts">${list.filter((h) => h.id !== first.id).map((h) => huntCard(h, false)).join('')}</div>` : '');
-    $$('[data-hunt]', box).forEach((b) => (b.onclick = async () => { const d = (await api(`/api/hunts/${b.dataset.hunt}`)).hunt; b.closest('article').outerHTML = huntCard(d, true); observe(); }));
-    observe();
-  }
   async function bigWins() {
     const box = $('#winBox'); const sort = $('#winSort')?.value || 'top'; const { wins } = await api(`/api/big-wins?sort=${sort}`);
     box.innerHTML = wins.length ? wins.map((w, i) => `<article class="glass hover reveal bigwin ${i === 0 && sort === 'top' ? 'top' : ''}"><div class="mult">${num(w.multiplier)}<small>x</small></div><div><h3>${esc(w.game)}</h3><p class="mono">${money(w.bet)} bet → ${money(w.win)} win</p><p class="panel-sub">${esc(w.date)}${w.casino ? ' · ' + esc(w.casino) : ''}</p>
@@ -160,26 +132,6 @@
     observe();
   }
 
-  /* ---------- casino review page ---------- */
-  async function casino() {
-    const id = location.pathname.split('/').pop(); const box = $('#casinoBox');
-    let d; try { d = await api(`/api/casinos/${id}`); } catch (e) { box.innerHTML = empty(esc(e.message)); return; }
-    if (d.blocked) { box.innerHTML = `<div class="notice">${icon('lock')}<div>${d.blocked === 'optout' ? 'Casino promotions are switched off for your account.' : 'This offer is not available in your region.'}</div></div>`; return; }
-    const c = d.casino; document.title = `${c.name} review | ${S.app.brand}`;
-    const stars = Math.round(c.rating || 0);
-    const facts = [['License', c.license], ['Minimum deposit', c.min_deposit], ['Bonus wagering', c.wagering], ['Payout speed', c.payout_speed], ['Verification (KYC)', c.kyc]].filter((f) => f[1]);
-    box.innerHTML = `<div class="glass pad review-head reveal"><div class="plogo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}">` : `<b>${esc(c.name)}</b>`}</div>
-      <div><h2 class="h2" style="margin:0">${esc(c.name)}</h2>${c.rating ? `<div class="stars" aria-label="${c.rating} out of 5">${Array.from({ length: 5 }, (_, i) => `<span class="${i < stars ? 'on' : ''}">${icon('star')}</span>`).join('')}<b>${Number(c.rating).toFixed(1)}</b></div>` : ''}
-      ${c.bonus ? `<div class="bonus">${icon('gift')} ${esc(c.bonus)}</div>` : ''}${c.description ? `<p class="panel-sub" style="margin-top:12px">${esc(c.description)}</p>` : ''}</div>
-      <div class="review-cta">${c.code ? `<button class="code" data-code="${esc(c.code)}">Code: <b>${esc(c.code)}</b> <span>${icon('copy')} copy</span></button>` : ''}<a class="btn btn-primary btn-lg" href="/go/${c.id}" target="_blank" rel="sponsored noopener noreferrer">Claim bonus ${icon('arrow')}</a></div></div>
-      <div class="split" style="margin-top:24px"><div class="glass pad reveal"><h3 class="panel-title">At a glance</h3>${facts.length ? `<div class="rules">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : '<p class="panel-sub">Details will be added soon.</p>'}</div>
-      <div class="glass pad reveal d1"><div class="pc-grid"><div><h4 class="pc ok">${icon('check')} Pros</h4><ul>${c.pros.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>–</li>'}</ul></div><div><h4 class="pc bad">${icon('close')} Cons</h4><ul>${c.cons.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>–</li>'}</ul></div></div></div></div>
-      ${c.details ? `<div class="glass pad prose reveal" style="margin-top:24px">${c.details.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}
-      <p class="disclaimer">Affiliate link: we may earn a commission. 18+ only. Gambling involves risk, play responsibly. Terms of the bonus are set by the operator.</p>`;
-    $$('[data-code]', box).forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.code); toast('Copied code ' + b.dataset.code); } catch { toast('Code: ' + b.dataset.code); } }));
-    observe();
-  }
-
   /* ---------- responsible gambling page ---------- */
   async function responsible() {
     const box = $('#optBox'); if (!box) return;
@@ -213,10 +165,10 @@
   Z.ready.then(async () => {
     const run = (fn) => fn().catch((e) => console.error(e));
     run(loadLive); setInterval(loadLive, 60000); run(safety);
-    if (page === 'hunts') { tabs($('#huntTabs'), (n) => { if (n === 'pred') run(predictions); if (n === 'hunt') run(hunts); if (n === 'wins') run(bigWins); }); $('#winSort')?.addEventListener('change', () => run(bigWins)); }
+    if (page === 'hunts' && $('#huntTabs')) { tabs($('#huntTabs'), (n) => { if (n === 'pred') run(predictions); if (n === 'wins') run(bigWins); }); $('#winSort')?.addEventListener('change', () => run(bigWins)); }
     if (page === 'shop') run(shop);
     if (page === 'community') run(community);
-    if (page === 'casino') run(casino);
+
     if (page === 'responsible') run(responsible);
     if (page === 'profile') run(profileExtras);
     if (page === 'giveaways') prizesPanel($('#claimBox'), true);

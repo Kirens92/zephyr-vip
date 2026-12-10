@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Admin panel | ZEPHYR</title>
+  <title>Admin PRO | {{BRAND}}</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
 <header class="nav"><div class="wrap">
-  <a href="/" class="logo"><img src="/img/emblem.png" alt="" width="34" height="34"><span>ZEPHYR</span><small>ADMIN</small></a>
-  <button class="btn btn-ghost btn-sm" id="out" hidden>Sign out</button>
+  <a href="/" class="logo"><img src="/img/emblem.png" alt="" width="34" height="34"><span>{{BRAND}}</span><small>ADMIN PRO</small></a>
+  <div class="input-row admin-nav-actions">
+    <a class="btn btn-ghost btn-sm" id="adminStreamer" href="/streamer/dashboard" hidden>Streamer PRO</a>
+    <button class="btn btn-ghost btn-sm" id="out" hidden>Sign out</button>
+  </div>
 </div></header>
 <main><section><div class="wrap">
   <div class="panel" id="gate" style="max-width:460px;margin:0 auto">
@@ -29,17 +32,134 @@
   <div id="app" hidden>
     <div class="atabs" id="atabs">
       <button class="on" data-t="stats">Statistics</button>
+      <button data-t="users" data-scope="users" class="pro-tab">Users</button>
+      <button data-t="reports" data-scope="reports" class="pro-tab">Reports</button>
+      <button data-t="access" data-owner class="pro-tab">Roles &amp; permissions</button>
+      <button data-t="operations" data-owner class="pro-tab">Monitoring &amp; audit</button>
       <button data-t="channel" data-owner>Channel &amp; points</button>
       <button data-t="casinos" data-owner>Casinos &amp; sync</button>
+      <button data-t="campaigns" data-owner>Campaigns</button>
       <button data-t="leaderboard" data-owner>Leaderboard</button>
-      <button data-t="giveaways">Giveaways</button>
-      <button data-t="claims">Claims &amp; entries</button>
-      <button data-t="hunts">Hunts &amp; wins</button>
-      <button data-t="shop">Shop &amp; rewards</button>
+      <button data-t="giveaways" data-scope="giveaways">Giveaways</button>
+      <button data-t="claims" data-scope="giveaways">Claims &amp; entries</button>
+      <button data-t="hunts" data-scope="hunts">Hunts &amp; wins</button>
+      <button data-t="shop" data-scope="points">Shop &amp; rewards</button>
+      <button data-t="schedule" data-scope="stream">Stream schedule</button>
       <button data-t="live" data-owner>Live &amp; bot</button>
       <button data-t="team" data-owner>Team &amp; security</button>
     </div>
     <p class="mono" id="whoami" style="margin:-12px 0 18px"></p>
+
+    <div data-pane="users" class="admin-pro" hidden>
+      <section class="panel">
+        <h3>User directory</h3>
+        <form class="pro-filters" id="proUsersFilter">
+          <label>Username or Kick ID<input name="q" type="search" maxlength="100"></label>
+          <label>Account status<select name="status"><option value="all">All accounts</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label>
+          <button type="submit" class="btn btn-ghost">Filter</button>
+        </form>
+        <div class="scroll"><table class="tbl pro-table"><thead><tr><th>User</th><th>Joined</th><th>Points</th><th>Status</th><th>Actions</th></tr></thead><tbody id="proUserRows"></tbody></table></div>
+        <button type="button" class="btn btn-ghost pro-more" id="proUsersMore" hidden>Earlier accounts</button>
+      </section>
+      <section class="panel pro-secondary" id="proUserEdit" hidden>
+        <h3 id="proUserTitle">Account access</h3>
+        <p>Suspending an account ends its active sessions.</p>
+        <p id="proUserReason"></p>
+        <form class="pro-filters" id="proSuspension">
+          <label>Action<select name="mode"><option value="day">Suspend for 24 hours</option><option value="week">Suspend for 7 days</option><option value="indefinite">Suspend until restored</option><option value="restore">Restore access</option></select></label>
+          <label>Reason (required for suspension)<input name="reason" maxlength="240"></label>
+          <button type="submit" class="btn btn-primary">Save account access</button>
+        </form>
+      </section>
+    </div>
+
+    <div data-pane="reports" class="admin-pro" hidden>
+      <section class="panel">
+        <h3>Moderation queue</h3>
+        <form class="pro-filters" id="proReportsFilter"><label>Status<select name="status">
+          <option value="open">Open</option><option value="reviewing">In review</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="all">All reports</option>
+        </select></label></form>
+        <div class="scroll"><table class="tbl pro-table"><thead><tr><th>Report</th><th>Reporter</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead><tbody id="proReportRows"></tbody></table></div>
+        <button class="btn btn-ghost pro-more" type="button" id="proReportsMore" hidden>Earlier reports</button>
+      </section>
+      <section class="panel pro-secondary" id="proReportEdit" hidden>
+        <h3 id="proReportTitle"></h3><div id="proReportDescription" class="pro-report-text"></div>
+        <p><a id="proReportTarget" hidden>Open reported page</a></p><p id="proReportEditor"></p>
+        <form class="form2" id="proResolution">
+          <label>Status<select name="status"><option value="open">Open</option><option value="reviewing">In review</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></label>
+          <label class="full">Internal note<textarea name="note" rows="3" maxlength="600"></textarea></label>
+          <button type="submit" class="btn btn-primary">Save review</button>
+        </form>
+      </section>
+    </div>
+
+    <div data-pane="access" class="admin-pro" hidden>
+      <section class="panel">
+        <h3>Staff access</h3>
+        <p>Owners have full access. Moderators can use the tools granted below.</p>
+        <div class="scroll"><table class="tbl pro-table"><thead><tr><th>Staff account</th><th>Role</th><th>2FA</th><th>Permissions</th><th>Actions</th></tr></thead><tbody id="proStaffRows"></tbody></table></div>
+      </section>
+      <section class="panel pro-secondary" id="proStaffEdit" hidden>
+        <h3 id="proStaffTitle"></h3>
+        <form class="form" id="proAccessForm">
+          <label>Role<select name="role"><option value="mod">Moderator</option><option value="owner">Owner</option></select></label>
+          <fieldset id="proPermissions"><legend>Moderator permissions</legend></fieldset>
+          <button type="submit" class="btn btn-primary">Save staff access</button>
+        </form>
+      </section>
+    </div>
+
+    <div data-pane="operations" class="admin-pro" hidden>
+      <section class="panel" aria-labelledby="proMonitoringTitle">
+        <header class="pro-panel-head"><h3 id="proMonitoringTitle">Monitoring</h3><button class="btn btn-ghost btn-sm" type="button" id="proMonitorRefresh">Refresh</button></header>
+        <dl id="proMonitoring" class="pro-metrics"></dl>
+        <p id="proMonitoringTime" class="mono" role="status"></p>
+      </section>
+      <section class="panel pro-secondary">
+        <h3>Audit log</h3>
+        <form class="pro-filters" id="proAuditFilter">
+          <label>Actor or action<input name="q" type="search" maxlength="100"></label>
+          <label>Result<select name="status"><option value="all">All results</option><option value="success">Succeeded</option><option value="error">Failed</option></select></label>
+          <button type="submit" class="btn btn-ghost">Filter</button>
+        </form>
+        <div class="scroll"><table class="tbl pro-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Result</th></tr></thead><tbody id="proAuditRows"></tbody></table></div>
+        <button type="button" class="btn btn-ghost pro-more" id="proAuditMore" hidden>Earlier events</button>
+      </section>
+    </div>
+
+    <div data-pane="schedule" hidden>
+      <div class="admin-grid">
+        <div class="panel">
+          <h3 id="streamFormTitle">Plan an event</h3>
+          <p>Times use your browser’s time zone (<span id="streamTimezone"></span>).</p>
+          <form class="form2" id="streamForm">
+            <label class="full">Title<input name="title" type="text" maxlength="100" required></label>
+            <label>Event type<select name="kind">
+              <option value="stream">Stream</option>
+              <option value="qa">Q&amp;A</option>
+              <option value="community">Community event</option>
+            </select></label>
+            <label>Visibility<select name="status">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="cancelled" disabled>Cancelled</option>
+            </select></label>
+            <label>Start<input name="startsAt" type="datetime-local" required></label>
+            <label>End<input name="endsAt" type="datetime-local" required></label>
+            <label class="full">Description<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+            <div class="full">
+              <button class="btn btn-primary" type="submit">Save event</button>
+              <button class="btn btn-ghost" id="streamReset" type="button" hidden>Clear edit</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Recent events</h3>
+          <p><a href="/schedule">Open public schedule</a></p>
+          <div class="alist" id="streamAdminList" aria-label="Recent events"></div>
+        </div>
+      </div>
+    </div>
 
     <!-- STATS -->
     <div data-pane="stats">
@@ -128,6 +248,7 @@
               <label>Pros (one per line)<textarea id="cPros" style="min-height:90px"></textarea></label>
               <label>Cons (one per line)<textarea id="cCons" style="min-height:90px"></textarea></label>
               <label class="full">Review text (paragraphs separated by an empty line)<textarea id="cDetails" style="min-height:130px"></textarea></label>
+              <label class="full">Operator terms URL<input type="url" id="cTermsUrl" maxlength="2000" placeholder="https://"></label>
               <label>Hide in these countries (ISO codes, e.g. PL, DE)<input type="text" id="cBlocked" maxlength="120"></label>
               <label>Click id parameter for postbacks (e.g. subid)<input type="text" id="cSub" maxlength="30"></label>
             </div></details>
@@ -170,6 +291,41 @@
     </div>
 
     <!-- LEADERBOARD -->
+    <div data-pane="campaigns" hidden>
+      <div class="admin-grid">
+        <section class="panel">
+          <h3 id="campaignFormTitle">New campaign</h3>
+          <p>Drafts stay private. Published offers follow the start and end times below.</p>
+          <form class="form2" id="campaignForm">
+            <label>Partner<select name="partnerId" required></select></label>
+            <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option></select></label>
+            <label class="full">Title<input name="title" type="text" maxlength="100" required></label>
+            <label class="full">Offer summary<textarea name="summary" rows="2" maxlength="300"></textarea></label>
+            <label>Promo code<input name="code" type="text" maxlength="40"></label>
+            <label>Campaign link (optional)<input name="target" type="url" maxlength="2000" placeholder="Uses partner link when empty"></label>
+            <label>Starts (optional)<input name="startsAt" type="datetime-local"></label>
+            <label>Ends (optional)<input name="endsAt" type="datetime-local"></label>
+            <p class="full mono" id="campaignTimeZone"></p>
+            <label class="full">Offer terms<textarea name="terms" rows="4" maxlength="3000"></textarea></label>
+            <div class="full"><button type="submit" class="btn btn-primary">Save campaign</button> <button type="button" class="btn btn-ghost" id="campaignReset" hidden>Clear edit</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <h3>Campaigns</h3>
+          <div class="alist" id="campaignAdminList"></div>
+        </section>
+      </div>
+      <section class="panel campaign-report-panel">
+        <div class="campaign-report-head"><h3>Click and conversion report</h3>
+          <label>Click period<select id="campaignPeriod"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label>
+        </div>
+        <div id="campaignTotals"></div>
+        <p>Conversions are partner postbacks matched to clicks recorded in the selected period. The registration rate uses clicks with a registration, counted once each.</p>
+        <div class="scroll" id="campaignReport"></div>
+        <div id="campaignUnattributed"></div>
+      </section>
+    </div>
+
     <div data-pane="leaderboard" hidden>
       <div class="admin-grid">
         <div class="panel">
@@ -351,5 +507,8 @@
 <div class="toasts" id="toasts"></div>
 <script src="/admin.js" defer></script>
 <script src="/admin2.js" defer></script>
+<script src="/admin-schedule.js" defer></script>
+<script src="/admin-campaigns.js" defer></script>
+<script src="/admin-pro.js" defer></script>
 </body>
 </html>
