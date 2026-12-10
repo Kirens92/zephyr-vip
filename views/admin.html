@@ -34,6 +34,7 @@
       <button class="on" data-t="stats">Statistics</button>
       <button data-t="channel" data-owner>Channel &amp; points</button>
       <button data-t="casinos" data-owner>Casinos &amp; sync</button>
+      <button data-t="campaigns" data-owner>Campaigns</button>
       <button data-t="leaderboard" data-owner>Leaderboard</button>
       <button data-t="giveaways">Giveaways</button>
       <button data-t="claims">Claims &amp; entries</button>
@@ -166,6 +167,7 @@
               <label>Pros (one per line)<textarea id="cPros" style="min-height:90px"></textarea></label>
               <label>Cons (one per line)<textarea id="cCons" style="min-height:90px"></textarea></label>
               <label class="full">Review text (paragraphs separated by an empty line)<textarea id="cDetails" style="min-height:130px"></textarea></label>
+              <label class="full">Operator terms URL<input type="url" id="cTermsUrl" maxlength="2000" placeholder="https://"></label>
               <label>Hide in these countries (ISO codes, e.g. PL, DE)<input type="text" id="cBlocked" maxlength="120"></label>
               <label>Click id parameter for postbacks (e.g. subid)<input type="text" id="cSub" maxlength="30"></label>
             </div></details>
@@ -208,6 +210,41 @@
     </div>
 
     <!-- LEADERBOARD -->
+    <div data-pane="campaigns" hidden>
+      <div class="admin-grid">
+        <section class="panel">
+          <h3 id="campaignFormTitle">New campaign</h3>
+          <p>Drafts stay private. Published offers follow the start and end times below.</p>
+          <form class="form2" id="campaignForm">
+            <label>Partner<select name="partnerId" required></select></label>
+            <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option></select></label>
+            <label class="full">Title<input name="title" type="text" maxlength="100" required></label>
+            <label class="full">Offer summary<textarea name="summary" rows="2" maxlength="300"></textarea></label>
+            <label>Promo code<input name="code" type="text" maxlength="40"></label>
+            <label>Campaign link (optional)<input name="target" type="url" maxlength="2000" placeholder="Uses partner link when empty"></label>
+            <label>Starts (optional)<input name="startsAt" type="datetime-local"></label>
+            <label>Ends (optional)<input name="endsAt" type="datetime-local"></label>
+            <p class="full mono" id="campaignTimeZone"></p>
+            <label class="full">Offer terms<textarea name="terms" rows="4" maxlength="3000"></textarea></label>
+            <div class="full"><button type="submit" class="btn btn-primary">Save campaign</button> <button type="button" class="btn btn-ghost" id="campaignReset" hidden>Clear edit</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <h3>Campaigns</h3>
+          <div class="alist" id="campaignAdminList"></div>
+        </section>
+      </div>
+      <section class="panel campaign-report-panel">
+        <div class="campaign-report-head"><h3>Click and conversion report</h3>
+          <label>Click period<select id="campaignPeriod"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label>
+        </div>
+        <div id="campaignTotals"></div>
+        <p>Conversions are partner postbacks matched to clicks recorded in the selected period. The registration rate uses clicks with a registration, counted once each.</p>
+        <div class="scroll" id="campaignReport"></div>
+        <div id="campaignUnattributed"></div>
+      </section>
+    </div>
+
     <div data-pane="leaderboard" hidden>
       <div class="admin-grid">
         <div class="panel">
@@ -390,5 +427,6 @@
 <script src="/admin.js" defer></script>
 <script src="/admin2.js" defer></script>
 <script src="/admin-schedule.js" defer></script>
+<script src="/admin-campaigns.js" defer></script>
 </body>
 </html>

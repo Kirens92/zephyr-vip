@@ -312,6 +312,75 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
     await json(config, 401, 'GET', undefined, rotated);
   });
 
+  await t.test('partner campaigns, availability and postback attribution', async () => {
+    const config = {
+      name: 'Test Partner', url: 'https://operator.example/join', termsUrl: 'https://operator.example/terms',
+      description: 'Operator profile', bonus: 'Standard offer', code: 'STANDARD', subParam: 'click',
+      blockedCountries: 'DE',
+    };
+    const { id: partnerId } = await json('/api/admin/casinos', 201, 'POST', config, admin);
+    const endpoint = '/api/admin/campaigns';
+    const settings = { partnerId, status: 'draft', title: 'Weekend campaign', code: 'WEEKEND',
+      summary: 'Offer details', terms: 'Eligibility and exclusions', target: 'https://operator.example/weekend?ref=hub',
+      startsAt: null, endsAt: null };
+    await json(endpoint, 401);
+    await json(endpoint, 400, 'POST', { ...settings, status: 'published', terms: '' }, admin);
+    const { id: campaign } = await json(endpoint, 201, 'POST', settings, admin);
+    const profileUrl = '/api/casinos/' + partnerId;
+    const offerUrl = '/go/offer/' + campaign;
+    assert.deepEqual((await json(profileUrl, 200)).casino.campaigns, []);
+    assert.equal((await request(offerUrl)).status, 404);
+    const published = { ...settings, status: 'published' };
+    await json(endpoint + '/' + campaign, 200, 'PUT', { ...published, revision: 0 }, admin);
+    await json(endpoint + '/' + campaign, 409, 'PUT', { ...published, revision: 0 }, admin);
+    await json(endpoint, 201, 'POST', { ...published, startsAt: Date.now() + 86400000, title: 'Future' }, admin);
+    await json(endpoint, 201, 'POST', { ...published, endsAt: Date.now() - 86400000, title: 'Expired' }, admin);
+    const profile = (await json(profileUrl, 200)).casino;
+    assert.equal(profile.terms_url, config.termsUrl);
+    assert.ok(profile.profile_updated_at);
+    assert.deepEqual(profile.campaigns.map((offer) => [offer.title, offer.code]), [['Weekend campaign', 'WEEKEND']]);
+    assert.equal((await json(profileUrl, 200, 'GET', undefined, { 'CF-IPCountry': 'DE' })).blocked, 'region');
+    assert.equal((await request(offerUrl, 'GET', undefined, { 'CF-IPCountry': 'DE' })).headers.get('location'), '/partners?blocked=1');
+    const visitor = { 'User-Agent': 'Mozilla/5.0 (Test Browser)' };
+    const click = await request(offerUrl, 'GET', undefined, visitor);
+    assert.equal(click.status, 302);
+    const destination = new URL(click.headers.get('location'));
+    assert.equal(destination.pathname, '/weekend');
+    assert.equal(destination.searchParams.get('ref'), 'hub');
+    const clickId = destination.searchParams.get('click');
+    assert.match(clickId, /^\d+$/);
+    const standardClick = await request('/go/' + partnerId, 'GET', undefined, visitor);
+    assert.equal(new URL(standardClick.headers.get('location')).pathname, '/join');
+    assert.ok(new URL(standardClick.headers.get('location')).searchParams.get('click'));
+    const bot = await request(offerUrl, 'GET', undefined, { 'User-Agent': 'previewbot' });
+    assert.equal(new URL(bot.headers.get('location')).searchParams.get('click'), null);
+    const converted = await json('/api/admin/conversions', 200, 'GET', undefined, admin);
+    const template = new URL(converted.rows.find((row) => row.id === partnerId).postbackUrl);
+    const report = async (event, txId, click, amount, currency) => {
+      const parameters = new URLSearchParams({ secret: template.searchParams.get('secret'), event, tx: txId, click_id: click, amount, currency });
+      return (await request(template.pathname + '?' + parameters)).text();
+    };
+    assert.equal(await report('registration', 'reg-1', clickId, '0', ''), 'OK');
+    assert.equal(await report('registration', 'reg-1', clickId, '0', ''), 'DUPLICATE');
+    assert.equal(await report('registration', 'reg-2', clickId, '0', ''), 'OK');
+    await report('deposit', 'deposit-1', clickId, '75', 'EUR');
+    await report('ftd', 'ftd-1', clickId, '75', 'EUR');
+    await report('commission', 'comm-1', clickId, '5', 'EUR');
+    await report('registration', 'unmatched-1', '999999', '0', '');
+    const reports = await json('/api/admin/campaign-reports?days=30', 200, 'GET', undefined, admin);
+    assert.deepEqual(reports.rows.find((row) => row.campaignId === campaign), {
+      partnerId, campaignId: campaign, clicks: 1, registrations: 2, registeredClicks: 1, deposits: 1, firstDeposits: 1,
+    });
+    assert.equal(reports.rows.find((row) => row.partnerId === partnerId && row.campaignId === null).clicks, 1);
+    assert.equal(reports.unattributed.find((row) => row.partnerId === partnerId).registrations, 1);
+    const payout = (await json('/api/admin/conversions', 200, 'GET', undefined, admin)).rows.find((row) => row.id === partnerId);
+    assert.deepEqual(payout.commission, [{ currency: 'EUR', amount: 5 }]);
+    await json(endpoint + '/' + campaign, 200, 'PUT', { ...published, status: 'paused', revision: 1 }, admin);
+    assert.deepEqual((await json(profileUrl, 200)).casino.campaigns, []);
+    assert.equal((await request(offerUrl)).status, 404);
+    assert.ok((await json('/api/admin/campaign-reports', 200, 'GET', undefined, admin)).rows.some((row) => row.campaignId === campaign));
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

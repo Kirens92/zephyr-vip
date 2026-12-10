@@ -529,10 +529,10 @@ function visitorId(req) {
   return sha256(`${ADMIN_TOKEN}|${dayKey(Date.now())}|${ip}|${req.headers['user-agent'] || ''}`).slice(0, 16);
 }
 const isBot = (req) => !req.headers['user-agent'] || BOT_RE.test(req.headers['user-agent']);
-function logEvent(req, type, refId, pagePath, referrer) {
+function logEvent(req, type, refId, pagePath, referrer, campaignId = null) {
   const now = Date.now();
-  return Number(run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer) VALUES(?,?,?,?,?,?,?)',
-    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null).lastInsertRowid);
+  return Number(run('INSERT INTO events(ts,day,type,ref_id,visitor,path,referrer,campaign_id) VALUES(?,?,?,?,?,?,?,?)',
+    now, dayKey(now), type, refId ?? null, visitorId(req), pagePath ?? null, referrer ?? null, campaignId).lastInsertRowid);
 }
 
 // ---------- geo + responsible-gambling gating for casino promotions ----------
@@ -557,13 +557,19 @@ function cleanCasino(b) {
   const name = String(b.name || '').trim().slice(0, 60);
   const url = String(b.url || '').trim().slice(0, 2000);
   let logo = String(b.logo || '').trim().slice(0, 500);
+  const termsUrl = String(b.termsUrl ?? b.terms_url ?? '').trim().slice(0, 2000);
   if (!name) throw httpErr(400, 'Name is required');
   try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw 0; } catch { throw httpErr(400, 'Referral link must be a valid http(s) URL'); }
   if (logo && !/^\/uploads\/[a-f0-9]{16,}\.(png|jpg|webp)$/.test(logo)) {
     try { if (new URL(logo).protocol !== 'https:') throw 0; } catch { throw httpErr(400, 'Logo: upload a file or provide an https URL'); }
   }
+  if (termsUrl) {
+    try { const u = new URL(termsUrl); if (u.protocol !== 'https:' || u.username || u.password) throw 0; }
+    catch { throw httpErr(400, 'Operator terms must use an HTTPS URL'); }
+  }
   return {
-    name, url, logo, bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
+    name, url, logo, termsUrl, keepTermsUrl: b.termsUrl === undefined && b.terms_url === undefined,
+    bonus: String(b.bonus || '').trim().slice(0, 120), code: String(b.code || '').trim().slice(0, 40),
     description: String(b.description || '').trim().slice(0, 300), sort: Math.trunc(Number(b.sort)) || 0, active: b.active === false || b.active === 0 ? 0 : 1,
     license: String(b.license || '').trim().slice(0, 120), min_deposit: String(b.minDeposit ?? b.min_deposit ?? '').trim().slice(0, 60), wagering: String(b.wagering || '').trim().slice(0, 120),
     payout_speed: String(b.payoutSpeed ?? b.payout_speed ?? '').trim().slice(0, 80), kyc: String(b.kyc || '').trim().slice(0, 120),
@@ -588,25 +594,31 @@ route('POST', /^\/api\/track$/, async (req, res) => {
 route('GET', /^\/api\/casinos$/, (req, res) => {
   const me = currentUser(req);
   const global = promoBlock(req, me, null);
+  const offers = global ? null : hooks.partnerOffers();
   const rows = global ? [] : q('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,payout_speed,blocked_countries FROM casinos WHERE active=1 ORDER BY sort ASC, id ASC')
-    .filter((c) => !promoBlock(req, me, c)).map(({ blocked_countries, ...c }) => c);
+    .filter((c) => !promoBlock(req, me, c)).map(({ blocked_countries, ...c }) => ({
+      ...c, campaigns: (offers.get(c.id) || []).map(({ id, title, code, endsAt }) => ({ id, title, code, endsAt })),
+    }));
   sendJson(res, 200, { casinos: rows, blocked: global, country: countryOf(req) });
 });
 route('GET', /^\/api\/casinos\/(\d+)$/, (req, res, m) => {
-  const c = q1('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,wagering,payout_speed,kyc,pros,cons,details,blocked_countries FROM casinos WHERE id=? AND active=1', Number(m[1]));
+  const c = q1('SELECT id,name,logo,bonus,code,description,rating,license,min_deposit,wagering,payout_speed,kyc,pros,cons,details,blocked_countries,profile_updated_at,terms_url FROM casinos WHERE id=? AND active=1', Number(m[1]));
   if (!c) throw httpErr(404, 'Casino not found');
   const blocked = promoBlock(req, currentUser(req), c);
   if (blocked) return sendJson(res, 200, { blocked });
   const { blocked_countries, ...pub } = c;
-  sendJson(res, 200, { casino: { ...pub, pros: pub.pros.split('\n').filter(Boolean), cons: pub.cons.split('\n').filter(Boolean) } });
+  sendJson(res, 200, { casino: {
+    ...pub, pros: pub.pros.split('\n').filter(Boolean), cons: pub.cons.split('\n').filter(Boolean),
+    restrictedCountries: csvCodes(blocked_countries), campaigns: hooks.partnerOffers().get(c.id) || [],
+  } });
 });
-function handleGo(req, res, id) {
+function handleGo(req, res, id, campaign = null) {
   const c = q1('SELECT url, blocked_countries, sub_param FROM casinos WHERE id=? AND active=1', id);
   if (!c) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   if (promoBlock(req, currentUser(req), c)) return send(res, 302, '', { Location: '/partners?blocked=1', 'Cache-Control': 'no-store' });
-  const clickId = isBot(req) ? null : logEvent(req, 'click', id, null, null);
-  let dest = c.url;
-  if (c.sub_param && clickId) { try { const u = new URL(c.url); u.searchParams.set(c.sub_param, String(clickId)); dest = u.toString(); } catch { /* keep plain url */ } }
+  const clickId = isBot(req) ? null : logEvent(req, 'click', id, null, null, campaign?.id ?? null);
+  let dest = campaign?.target || c.url;
+  if (c.sub_param && clickId) { try { const u = new URL(dest); u.searchParams.set(c.sub_param, String(clickId)); dest = u.toString(); } catch { /* keep plain url */ } }
   send(res, 302, '', { Location: dest, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
 }
 
@@ -623,16 +635,17 @@ route('GET', /^\/api\/admin\/casinos$/, (req, res) => {
 route('POST', /^\/api\/admin\/casinos$/, async (req, res) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run(`INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at,license,min_deposit,wagering,payout_speed,kyc,rating,pros,cons,details,blocked_countries,sub_param,postback_secret)
-                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, Date.now(), c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, rnd(18));
+  const now = Date.now();
+  const r = run(`INSERT INTO casinos(name,logo,url,bonus,code,description,sort,active,created_at,license,min_deposit,wagering,payout_speed,kyc,rating,pros,cons,details,blocked_countries,sub_param,postback_secret,terms_url,profile_updated_at)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, now, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, rnd(18), c.termsUrl, now);
   sendJson(res, 201, { id: Number(r.lastInsertRowid) });
 });
 route('PUT', /^\/api\/admin\/casinos\/(\d+)$/, async (req, res, m) => {
   requireAdmin(req);
   const c = cleanCasino(await readJson(req));
-  const r = run(`UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=?,license=?,min_deposit=?,wagering=?,payout_speed=?,kyc=?,rating=?,pros=?,cons=?,details=?,blocked_countries=?,sub_param=? WHERE id=?`,
-    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, Number(m[1]));
+  const r = run(`UPDATE casinos SET name=?,logo=?,url=?,bonus=?,code=?,description=?,sort=?,active=?,license=?,min_deposit=?,wagering=?,payout_speed=?,kyc=?,rating=?,pros=?,cons=?,details=?,blocked_countries=?,sub_param=?,terms_url=COALESCE(?,terms_url),profile_updated_at=? WHERE id=?`,
+    c.name, c.logo, c.url, c.bonus, c.code, c.description, c.sort, c.active, c.license, c.min_deposit, c.wagering, c.payout_speed, c.kyc, c.rating, c.pros, c.cons, c.details, c.blocked_countries, c.sub_param, c.keepTermsUrl ? null : c.termsUrl, Date.now(), Number(m[1]));
   if (!r.changes) throw httpErr(404, 'Not found');
   sendJson(res, 200, { ok: true });
 });
@@ -699,6 +712,7 @@ const ctx = {
 };
 require('./lib/kick').install(ctx);
 require('./lib/casino').install(ctx);
+require('./lib/campaigns').install(ctx);
 require('./lib/live').install(ctx);
 require('./lib/engage').install(ctx);
 require('./lib/hunt-center').install(ctx);
@@ -782,6 +796,11 @@ const server = http.createServer(async (req, res) => {
     let gm;
     if (req.method === 'GET' && pathname === '/healthz') { q1('SELECT 1 x'); return sendJson(res, 200, { ok: true }); }
     if (req.method === 'GET' && (gm = pathname.match(/^\/go\/(\d+)$/))) return handleGo(req, res, Number(gm[1]));
+    if (req.method === 'GET' && (gm = pathname.match(/^\/go\/offer\/(\d+)$/))) {
+      const campaign = hooks.activeCampaign(Number(gm[1]));
+      if (!campaign) return send(res, 404, 'Offer unavailable', { 'Cache-Control': 'no-store' });
+      return handleGo(req, res, campaign.casino_id, campaign);
+    }
     if (req.method === 'GET' && (gm = pathname.match(/^\/r\/([A-Za-z0-9]{4,20})$/)) && hooks.referral) return hooks.referral(req, res, gm[1]);
     if (req.method === 'GET' && (gm = pathname.match(/^\/uploads\/([a-f0-9]{16,}\.(png|jpg|webp))$/))) {
       const f = path.join(__dirname, 'data', 'uploads', gm[1]);

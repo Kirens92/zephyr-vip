@@ -48,6 +48,8 @@ Run the app as a **single replica** (SQLite, in-memory rate limits).
 
 **Streamer PRO** is available at `/streamer/dashboard`. Sign in through the admin panel first. Stream team accounts can view the dashboard. The owner can configure seven Browser Sources at `/streamer/overlays`. Use the generated read-only URL in OBS and copy it while the browser session that created it is still open. Saving appearance applies on the next refresh without changing that URL. Rotating or revoking a source invalidates the previous URL. Existing `/overlay?o=…` sources keep their original layout.
 
+Use **Admin → Campaigns** to publish offers, add codes and schedule visibility. For attribution, configure the partner’s click ID parameter in **Casinos & sync** and have its postback return the same ID. The campaign report groups by clicks in the selected period and separates postbacks without a matching click. Registration rate counts each click with a registration once. Commission totals in **Statistics** use commission postbacks and remain separate by currency.
+
 Kick's public API has **no endpoint to check whether a user follows a channel and none that exposes a viewer's channel points**. This project therefore uses Kick **webhooks**:
 
 - `channel.followed` fills the follower list that giveaways with "must follow the channel" check against.

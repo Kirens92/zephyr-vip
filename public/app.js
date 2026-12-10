@@ -253,23 +253,7 @@
 
   /* ---------- partners ---------- */
   async function loadCasinos() {
-    const { casinos, blocked } = await api('/api/casinos');
-    const list = $('#casinoList');
-    const bn = $('#promoNotice'); if (bn) bn.innerHTML = blocked ? `<div class="notice">${icon('lock')}<div>${blocked === 'optout' ? '<b>Casino promotions are switched off for your account.</b> You can turn them back on in your profile.' : '<b>Casino offers are not shown in your region.</b> Leaderboards and giveaways stay available.'}</div></div>` : (new URLSearchParams(location.search).get('blocked') ? `<div class="notice">${icon('lock')}<div>That offer is not available for you.</div></div>` : '');
-    if (list) {
-      list.innerHTML = casinos.length ? casinos.map((c) => `<article class="partner glass hover reveal">
-        <div class="plogo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<b>${esc(c.name)}</b>`}</div>
-        <h3>${esc(c.name)}${c.rating ? ` <span class="rating" title="${c.rating} out of 5">${icon('star')} ${Number(c.rating).toFixed(1)}</span>` : ''}</h3>
-        ${c.bonus ? `<div class="bonus">${icon('gift')} ${esc(c.bonus)}</div>` : ''}
-        ${c.description ? `<p>${esc(c.description)}</p>` : '<p></p>'}
-        ${c.code ? `<button class="code" data-code="${esc(c.code)}" title="Click to copy">Code: <b>${esc(c.code)}</b> <span>${icon('copy')} copy</span></button>` : ''}
-        <a class="btn btn-primary btn-block" href="/go/${c.id}" target="_blank" rel="sponsored noopener noreferrer">Claim bonus ${icon('arrow')}</a>
-        <a class="link-arrow center" href="/casino/${c.id}">Read the review ${icon('arrow')}</a>
-      </article>`).join('') : '<div class="empty">Partners will appear soon.</div>';
-      $$('[data-code]').forEach((b) => (b.onclick = async () => {
-        try { await navigator.clipboard.writeText(b.dataset.code); toast('Copied code ' + b.dataset.code); } catch { toast('Code: ' + b.dataset.code); }
-      }));
-    }
+    const { casinos } = await api('/api/casinos');
     const mc = $('#miniCasinos');
     if (mc) mc.innerHTML = casinos.slice(0, 4).map((c) => `<span class="thumb">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}" loading="lazy">` : esc(c.name)}</span>`).join('') || '<div class="empty">Partner offers will be listed here once they are confirmed.</div>';
     observe();
@@ -467,7 +451,7 @@
       if ($('#pool') || $('#lb') || $('#miniLb') || $('#monthCd')) jobs.push(loadLeaderboard().catch(() => setHomeLoadError('#miniLb', 'Leaderboard temporarily unavailable.')));
       if ($('#gaList') || $('#featGa')) jobs.push(loadGiveaways().catch(() => setHomeLoadError('#featGa', 'Giveaways temporarily unavailable.')));
       if ($('#winList') || $('#ticker')) jobs.push(loadWinners());
-      if ($('#casinoList') || $('#miniCasinos')) jobs.push(loadCasinos());
+      if ($('#miniCasinos')) jobs.push(loadCasinos());
       if ($('#profile')) jobs.push(loadProfile());
       await Promise.allSettled(jobs);
     } catch (e) {

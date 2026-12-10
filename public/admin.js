@@ -62,9 +62,10 @@ async function loadStats() {
 async function loadConversions() {
   const d = await api('/api/admin/conversions?days=' + $('#range').value);
   $('#convBox').hidden = false;
-  $('#convTable').innerHTML = `<div class="scroll"><table class="tbl wide"><tr><th>Casino</th><th>Clicks</th><th>Registrations</th><th>Deposits</th><th>Click to reg.</th><th>Revenue</th><th>EPC</th><th>Postback URL</th></tr>${d.rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${num(r.clicks)}</td><td>${num(r.registrations)}</td><td>${num(r.deposits)}</td><td>${r.clickToReg}%</td><td>$${num(r.revenue)}</td><td>$${num(r.epc)}</td>
+  $('#convTable').innerHTML = `<div class="scroll"><table class="tbl wide"><tr><th>Casino</th><th>Clicks</th><th>Registration postbacks</th><th>Deposit and FTD postbacks</th><th>Reported commission</th><th>Postback URL</th></tr>${d.rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${num(r.clicks)}</td><td>${num(r.registrations)}</td><td>${num(r.deposits)}</td><td>${r.commission.map((c) => `${num(c.amount)} ${esc(c.currency || '(currency not supplied)')}`).join('<br>') || '—'}</td>
     <td><button class="btn btn-ghost btn-sm" data-pb="${esc(r.postbackUrl)}">Copy URL</button> <button class="btn btn-ghost btn-sm" data-pbnew="${r.id}">New secret</button>${r.subParam ? '' : ' <span class="pill warn">set a sub-id parameter</span>'}</td></tr>`).join('')}</table></div>
-    <p class="mono">Replace the placeholders with your casino's macros, for example <code>{click_id}</code> becomes its sub-id macro. The secret in the URL authenticates the casino, so keep it private.</p>`;
+    <p class="mono">Replace placeholders with the partner’s macros. Keep the URL secret. See <a href="/admin#campaigns" id="campaignReportLink">Campaigns</a> for figures attributed to clicks.</p>`;
+  $('#campaignReportLink').onclick = () => showTab('campaigns');
   $$('[data-pb]').forEach((b) => (b.onclick = () => copy(b.dataset.pb)));
   $$('[data-pbnew]').forEach((b) => (b.onclick = async () => { if (!confirm('Create a new secret? The old postback URL stops working.')) return; try { await api(`/api/admin/casinos/${b.dataset.pbnew}/postback-secret`, 'POST', {}); loadConversions(); } catch (e) { fail(e); } }));
 }
@@ -154,6 +155,7 @@ async function loadCasinos() {
     $('#cDesc').value = c.description; $('#cLogo').value = c.logo; $('#cSort').value = c.sort; $('#cActive').checked = !!c.active;
     $('#cLicense').value = c.license || ''; $('#cMinDep').value = c.min_deposit || ''; $('#cWagering').value = c.wagering || ''; $('#cPayout').value = c.payout_speed || ''; $('#cKyc').value = c.kyc || '';
     $('#cRating').value = c.rating || 0; $('#cPros').value = c.pros || ''; $('#cCons').value = c.cons || ''; $('#cDetails').value = c.details || ''; $('#cBlocked').value = c.blocked_countries || ''; $('#cSub').value = c.sub_param || '';
+    $('#cTermsUrl').value = c.terms_url || '';
     $('#cFormTitle').textContent = 'Edit: ' + c.name; $('#cCancel').hidden = false; $('#cSave').textContent = 'Save changes';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
@@ -172,7 +174,7 @@ $('#cForm').onsubmit = async (e) => {
     if (f) { if (f.size > 1.5 * 1024 * 1024) throw new Error('File is too large (max 1.5 MB)'); logo = (await api('/api/admin/upload', 'POST', { data: await fileToB64(f) })).path; }
     const body = { name: $('#cName').value, url: $('#cUrl').value, bonus: $('#cBonus').value, code: $('#cCode').value, description: $('#cDesc').value, logo, sort: Number($('#cSort').value), active: $('#cActive').checked,
       license: $('#cLicense').value, minDeposit: $('#cMinDep').value, wagering: $('#cWagering').value, payoutSpeed: $('#cPayout').value, kyc: $('#cKyc').value, rating: Number($('#cRating').value) || 0,
-      pros: $('#cPros').value, cons: $('#cCons').value, details: $('#cDetails').value, blockedCountries: $('#cBlocked').value, subParam: $('#cSub').value };
+      pros: $('#cPros').value, cons: $('#cCons').value, details: $('#cDetails').value, termsUrl: $('#cTermsUrl').value, blockedCountries: $('#cBlocked').value, subParam: $('#cSub').value };
     if (editId) await api('/api/admin/casinos/' + editId, 'PUT', body); else await api('/api/admin/casinos', 'POST', body);
     toast('Saved'); resetCasinoForm(); loadCasinos();
   } catch (err) { fail(err); }
@@ -295,7 +297,7 @@ $('#gaForm').onsubmit = async (e) => {
 };
 
 /* ---------- auth ---------- */
-const OWNER_ONLY = ['channel', 'casinos', 'leaderboard', 'live', 'team'];
+const OWNER_ONLY = ['channel', 'casinos', 'campaigns', 'leaderboard', 'live', 'team'];
 async function enter() {
   const me = await api('/api/admin/me');
   window.ADM.me = me;

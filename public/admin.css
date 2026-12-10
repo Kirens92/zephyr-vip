@@ -256,7 +256,9 @@ textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, monos
 @media (max-width: 700px) { .form2 { grid-template-columns: 1fr; } }
 
 .atabs [data-t="schedule"].on,
-[data-pane="schedule"] .btn-primary {
+[data-pane="schedule"] .btn-primary,
+.atabs [data-t="campaigns"].on,
+[data-pane="campaigns"] .btn-primary {
   background: linear-gradient(130deg, #ffe5ad, #f3cb7c 65%, #d89e4e);
   color: #221304;
 }
@@ -270,6 +272,15 @@ textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, monos
 }
 [data-pane="schedule"] .arow b { overflow-wrap: anywhere; }
 [data-pane="schedule"] a { color: #dfc5ff; text-decoration: underline; text-underline-offset: 3px; }
+.campaign-report-panel { margin-top: 20px; }
+.campaign-report-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.campaign-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 8px; margin-block: 14px; }
+.campaign-totals > div { background: #1d1429; border: 1px solid #514063; border-radius: 8px; padding: 11px; }
+.campaign-totals dt { color: var(--muted); font-size: .8rem; }
+.campaign-totals dd { color: #f3cb7c; font-size: 1.5rem; font-weight: 750; margin: 0; }
+.campaign-table { min-width: 755px; }
+.campaign-table tbody th { text-transform: none; letter-spacing: normal; color: var(--text); white-space: normal; }
+#campaignUnattributed h4 { margin-top: 10px; }
 
 /* ===== admin additions: selects, notices, steps, tables ===== */
 select { width: 100%; padding: 13px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; color: var(--text); font: inherit; outline: none; cursor: pointer; }

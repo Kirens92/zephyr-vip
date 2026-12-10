@@ -132,26 +132,6 @@
     observe();
   }
 
-  /* ---------- casino review page ---------- */
-  async function casino() {
-    const id = location.pathname.split('/').pop(); const box = $('#casinoBox');
-    let d; try { d = await api(`/api/casinos/${id}`); } catch (e) { box.innerHTML = empty(esc(e.message)); return; }
-    if (d.blocked) { box.innerHTML = `<div class="notice">${icon('lock')}<div>${d.blocked === 'optout' ? 'Casino promotions are switched off for your account.' : 'This offer is not available in your region.'}</div></div>`; return; }
-    const c = d.casino; document.title = `${c.name} review | ${S.app.brand}`;
-    const stars = Math.round(c.rating || 0);
-    const facts = [['License', c.license], ['Minimum deposit', c.min_deposit], ['Bonus wagering', c.wagering], ['Payout speed', c.payout_speed], ['Verification (KYC)', c.kyc]].filter((f) => f[1]);
-    box.innerHTML = `<div class="glass pad review-head reveal"><div class="plogo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}">` : `<b>${esc(c.name)}</b>`}</div>
-      <div><h2 class="h2" style="margin:0">${esc(c.name)}</h2>${c.rating ? `<div class="stars" aria-label="${c.rating} out of 5">${Array.from({ length: 5 }, (_, i) => `<span class="${i < stars ? 'on' : ''}">${icon('star')}</span>`).join('')}<b>${Number(c.rating).toFixed(1)}</b></div>` : ''}
-      ${c.bonus ? `<div class="bonus">${icon('gift')} ${esc(c.bonus)}</div>` : ''}${c.description ? `<p class="panel-sub" style="margin-top:12px">${esc(c.description)}</p>` : ''}</div>
-      <div class="review-cta">${c.code ? `<button class="code" data-code="${esc(c.code)}">Code: <b>${esc(c.code)}</b> <span>${icon('copy')} copy</span></button>` : ''}<a class="btn btn-primary btn-lg" href="/go/${c.id}" target="_blank" rel="sponsored noopener noreferrer">Claim bonus ${icon('arrow')}</a></div></div>
-      <div class="split" style="margin-top:24px"><div class="glass pad reveal"><h3 class="panel-title">At a glance</h3>${facts.length ? `<div class="rules">${facts.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : '<p class="panel-sub">Details will be added soon.</p>'}</div>
-      <div class="glass pad reveal d1"><div class="pc-grid"><div><h4 class="pc ok">${icon('check')} Pros</h4><ul>${c.pros.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>–</li>'}</ul></div><div><h4 class="pc bad">${icon('close')} Cons</h4><ul>${c.cons.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>–</li>'}</ul></div></div></div></div>
-      ${c.details ? `<div class="glass pad prose reveal" style="margin-top:24px">${c.details.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}
-      <p class="disclaimer">Affiliate link: we may earn a commission. 18+ only. Gambling involves risk, play responsibly. Terms of the bonus are set by the operator.</p>`;
-    $$('[data-code]', box).forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.code); toast('Copied code ' + b.dataset.code); } catch { toast('Code: ' + b.dataset.code); } }));
-    observe();
-  }
-
   /* ---------- responsible gambling page ---------- */
   async function responsible() {
     const box = $('#optBox'); if (!box) return;
@@ -188,7 +168,7 @@
     if (page === 'hunts' && $('#huntTabs')) { tabs($('#huntTabs'), (n) => { if (n === 'pred') run(predictions); if (n === 'wins') run(bigWins); }); $('#winSort')?.addEventListener('change', () => run(bigWins)); }
     if (page === 'shop') run(shop);
     if (page === 'community') run(community);
-    if (page === 'casino') run(casino);
+
     if (page === 'responsible') run(responsible);
     if (page === 'profile') run(profileExtras);
     if (page === 'giveaways') prizesPanel($('#claimBox'), true);
