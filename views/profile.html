@@ -4,6 +4,7 @@
 <!--#include head-->
 <title>Your profile | {{BRAND}}</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="/account.css">
 </head>
 <body data-page="profile">
 <!--#include header-->
@@ -15,9 +16,23 @@
       <p class="reveal d2">Points, giveaway status and your linked casino accounts in one place.</p>
     </div>
   </section>
-  <section class="section tight"><div class="container"><div id="profile"><div class="skeleton"></div></div><div id="profileExtra"></div></div></section>
+  <section class="section tight"><div class="container">
+    <nav class="account-nav" id="accountNav" aria-label="Your account" hidden>
+      <a href="/account/profile">Overview</a>
+      <a href="/account/activity">Activity</a>
+      <a href="/account/points">Points</a>
+      <a href="/account/achievements">Achievements</a>
+      <a href="/account/settings">Profile settings</a>
+    </nav>
+    <div id="accountOverview"><div id="profile"><div class="skeleton"></div></div><div id="profileExtra"></div></div>
+    <section class="glass pad account-panel" id="accountPanel" hidden aria-labelledby="accountHeading">
+      <h2 class="panel-title" id="accountHeading"></h2>
+      <div id="accountContent" aria-busy="true"><p role="status">Loading your account…</p></div>
+    </section>
+  </div></section>
 </main>
 <!--#include footer-->
 <script src="/app.js" defer></script>
+<script src="/account.js" defer></script>
 </body>
 </html>

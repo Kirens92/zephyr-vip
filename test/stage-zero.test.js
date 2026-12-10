@@ -153,6 +153,44 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
   assert.equal(proof.hmac, createHmac('sha256', proof.serverSeed).update(`${id}:${proof.entriesHash}`).digest('hex'));
   assert.equal(proof.winner.username, 'ExistingViewer');
 
+  await t.test('account privacy, activity and point history', async () => {
+    const viewer = { Cookie: sid };
+    await json('/api/account/activity', 401);
+    await json('/api/user/existingviewer-1', 404);
+    assert.equal((await request('/user/existingviewer-1')).status, 404);
+    assert.equal((await json('/api/account/profile', 200, 'GET', undefined, viewer)).public, false);
+    assert.deepEqual((await json('/api/account/activity', 200, 'GET', undefined, viewer)).events.map((event) => event.kind).sort(), ['entry', 'win']);
+    const settings = { bio: 'A member of the community.', public: true, showStatistics: false };
+    const saved = await json('/api/account/profile', 200, 'PATCH', settings, viewer);
+    assert.equal((await request(saved.publicUrl)).status, 200);
+    const published = await json('/api' + saved.publicUrl, 200);
+    assert.deepEqual(Object.keys(published).sort(), ['avatar', 'bio', 'createdAt', 'username']);
+    await json('/api/account/profile', 200, 'PATCH', { ...settings, showStatistics: true }, viewer);
+    const shared = await json('/api' + saved.publicUrl, 200);
+    assert.equal(shared.statistics.wins, 1);
+    assert.ok(shared.statistics.achievements.some((item) => item.name === 'First win'));
+    await json('/api/account/profile', 200, 'PATCH', { ...settings, public: false }, viewer);
+    assert.equal((await request(saved.publicUrl)).status, 404);
+    await json('/api' + saved.publicUrl, 404);
+
+    await json('/api/admin/points/import', 200, 'POST', { csv: 'ExistingViewer,10' }, admin);
+    await json('/api/state', 200, 'GET', undefined, viewer);
+    await json('/api/admin/points/adjust', 200, 'POST', { username: 'ExistingViewer', delta: -20 }, admin);
+    const ledger = await json('/api/account/points', 200, 'GET', undefined, viewer);
+    assert.equal(ledger.balance, 0);
+    assert.deepEqual(ledger.transactions.map((item) => [item.before, item.after]), [[10, 0], [0, 10]]);
+    const fixture = new DatabaseSync(dbFile);
+    try {
+      fixture.prepare("INSERT INTO users (id,kick_id,username,created_at) VALUES (2,'200','ExistingViewer',1)").run();
+      fixture.prepare('INSERT INTO sessions (id,user_id,expires_at) VALUES (?,2,?)').run(digest('test-other-session'), Date.now() + 600000);
+    } finally { fixture.close(); }
+    const other = { Cookie: 'sid=test-other-session' };
+    await json('/api/state', 200, 'GET', undefined, other);
+    assert.deepEqual((await json('/api/account/points', 200, 'GET', undefined, other)).transactions, []);
+    assert.deepEqual((await json('/api/account/activity', 200, 'GET', undefined, other)).events, []);
+    assert.equal((await json('/api/account/points', 200, 'GET', undefined, viewer)).transactions.length, 2);
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

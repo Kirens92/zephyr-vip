@@ -1,0 +1,28 @@
+.account-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.account-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.account-nav a:hover, .account-nav a[aria-current="page"] { color: var(--gold); border-color: var(--gold); }
+.account-panel { max-width: 860px; overflow-wrap: anywhere; }
+.account-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.account-list li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.account-list time, .account-list small, .profile-bio + p { color: var(--muted); }
+.account-list time { display: block; font-size: .85rem; }
+.account-list a, #accountContent a { text-decoration: underline; text-underline-offset: 3px; }
+.account-form { display: grid; justify-items: start; gap: 14px; margin-top: 12px; }
+.account-form textarea { width: min(100%, 560px); color: var(--text); background: var(--bg); border: 1px solid var(--line-2); padding: 12px; border-radius: 8px; font: inherit; }
+.account-form label:has(input) { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.account-form input { accent-color: var(--gold); }
+.profile-bio { margin-top: 16px; white-space: pre-wrap; }
+.account-panel .av { width: 52px; height: 52px; flex: 0 0 52px; }

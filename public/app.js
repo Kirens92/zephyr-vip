@@ -46,7 +46,7 @@
   function renderAuth() {
     const a = $('#auth'), me = S.app.me;
     if (me) {
-      a.innerHTML = `<div class="user-chip"><a class="uc-link" href="/profile" title="Your profile">${avatar(me.username, me.avatar)}<b>${esc(me.username)}</b><em class="pts">${Number(me.points || 0).toLocaleString('en-US')} pts</em></a><button id="logout">Sign out</button></div>`;
+      a.innerHTML = `<div class="user-chip"><a class="uc-link" href="/account/profile" title="Your profile">${avatar(me.username, me.avatar)}<b>${esc(me.username)}</b><em class="pts">${Number(me.points || 0).toLocaleString('en-US')} pts</em></a><button id="logout">Sign out</button></div>`;
       $('#logout').onclick = async () => { await api('/auth/logout', { method: 'POST' }); location.reload(); };
     } else {
       a.innerHTML = `<button class="btn btn-kick btn-sm" id="login" aria-label="Sign in with Kick">${icon('kick')}<span class="lbl">Sign in with Kick</span></button>`;

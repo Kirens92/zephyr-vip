@@ -699,6 +699,7 @@ require('./lib/engage').install(ctx);
 require('./lib/prizes').install(ctx);
 require('./lib/trust').install(ctx);
 require('./lib/schedule').install(ctx);
+require('./lib/account').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
@@ -706,6 +707,8 @@ const VIEWS = path.join(__dirname, 'views');
 const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
   '/schedule': 'schedule',
+  '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
+  '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
 };
 const tplCache = new Map();
@@ -722,6 +725,10 @@ function renderPage(name) {
 }
 function serveStatic(req, res, pathname) {
   const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  const publicProfile = clean.match(/^\/user\/([a-z0-9_-]+)$/);
+  if (publicProfile && hooks.hasPublicProfile(publicProfile[1])) {
+    return send(res, 200, renderPage('public-profile'), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+  }
   const view = PAGES[clean] || (/^\/verify\/\d+$/.test(clean) ? 'verify' : /^\/casino\/\d+$/.test(clean) ? 'casino' : null);
   if (view) return send(res, 200, renderPage(view), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
   const full = path.normalize(path.join(PUB, clean.slice(1)));
