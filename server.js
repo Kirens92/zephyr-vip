@@ -188,6 +188,7 @@ function drawGiveaway(id) {
     run(`UPDATE giveaways SET status='drawn', drawn_at=?, month_key=?, winner_user_id=?, entries_json=?, entries_hash=?, draw_hmac=?, draw_index=?, draw_ticket=?, draw_version=?,
          claim_status='pending', claim_deadline=?, seed_revealed=1 WHERE id=?`,
     now, mk, w.uid, JSON.stringify(eligible.map((r) => ({ k: r.kick_id, u: r.username, w: r.w }))), entriesHash, h, idx, ticket, weighted ? 2 : 1, now + claimDays() * 86400000, id);
+    hooks.notifyWin(id, w.uid, g.title);
     return { status: 'drawn', winner: w.username };
   });
   setImmediate(() => hooks.emit('draw', id, out));
@@ -498,7 +499,11 @@ route('POST', /^\/api\/admin\/giveaways$/, async (req, res) => {
   if (!title || !prize) throw httpErr(400, 'Title and prize are required');
   if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 10000) throw httpErr(400, 'End date must be in the future');
   if (b.kind === 'keyword' && !/^[\p{L}\p{N}!_\-]{2,40}$/u.test(String(b.keyword || '').trim())) throw httpErr(400, 'Enter a keyword of 2-40 letters or numbers');
-  const newId = createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0, kind: b.kind === 'keyword' ? 'keyword' : 'standard', keyword: String(b.keyword || ''), weighted: Boolean(b.weighted) });
+  const newId = tx(() => {
+    const id = createGiveaway({ title, prize, description, endsAt, requireFollow: b.requireFollow !== false, minPoints: Number(b.minPoints) || 0, minWager: Number(b.minWager) || 0, kind: b.kind === 'keyword' ? 'keyword' : 'standard', keyword: String(b.keyword || ''), weighted: Boolean(b.weighted) });
+    hooks.notifyGiveaway(id, title);
+    return id;
+  });
   setImmediate(() => hooks.emit('giveaway:new', newId));
   sendJson(res, 201, { id: newId });
 });
@@ -700,6 +705,7 @@ require('./lib/prizes').install(ctx);
 require('./lib/trust').install(ctx);
 require('./lib/schedule').install(ctx);
 require('./lib/account').install(ctx);
+require('./lib/notifications').install(ctx);
 
 // ---------- static + server-side page templates ----------
 const PUB = path.join(__dirname, 'public');
@@ -708,7 +714,7 @@ const PAGES = {
   '/': 'home', '/leaderboard': 'leaderboard', '/giveaways': 'giveaways', '/partners': 'partners', '/winners': 'winners',
   '/schedule': 'schedule',
   '/account': 'profile', '/account/profile': 'profile', '/account/activity': 'profile',
-  '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile',
+  '/account/points': 'profile', '/account/achievements': 'profile', '/account/settings': 'profile', '/account/notifications': 'profile',
   '/fair-play': 'fair-play', '/faq': 'faq', '/profile': 'profile', '/hunts': 'hunts', '/shop': 'shop', '/community': 'community', '/responsible-gambling': 'responsible', '/overlay': 'overlay', '/verify': 'verify', '/terms': 'terms', '/privacy': 'privacy', '/admin': 'admin',
 };
 const tplCache = new Map();

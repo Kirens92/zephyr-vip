@@ -191,6 +191,47 @@ test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeou
     assert.equal((await json('/api/account/points', 200, 'GET', undefined, viewer)).transactions.length, 2);
   });
 
+  await t.test('inbox delivery, read state and per-type preferences', async () => {
+    const inbox = '/api/account/notifications';
+    const viewer = { Cookie: sid };
+    const other = { Cookie: 'sid=test-other-session' };
+    await json(inbox, 401);
+    const first = await json(inbox, 200, 'GET', undefined, viewer);
+    assert.deepEqual(first.items.map((item) => item.kind), ['win', 'giveaway']);
+    const winningAlert = first.items[0];
+    assert.equal(winningAlert.target, `/verify/${id}`);
+    assert.deepEqual((await json(inbox, 200, 'GET', undefined, other)).items.map((item) => item.kind), ['giveaway']);
+    await json(inbox + '/' + winningAlert.id, 404, 'PATCH', undefined, other);
+
+    const startsAt = Date.now() + 86400000;
+    const event = { title: 'Release Q&A', description: '', kind: 'qa', status: 'draft', startsAt, endsAt: startsAt + 3600000 };
+    const { id: eventId } = await json('/api/admin/schedule', 201, 'POST', event, admin);
+    const schedule = '/api/admin/schedule/' + eventId;
+    assert.equal((await json(inbox, 200, 'GET', undefined, viewer)).items.length, 2);
+    await json(schedule, 200, 'PUT', { ...event, status: 'published', revision: 0 }, admin);
+    const published = await json(inbox, 200, 'GET', undefined, viewer);
+    assert.equal(published.items[0].target, '/schedule#stream-' + eventId);
+    const rescheduled = { ...event, status: 'published', revision: 1, startsAt: startsAt + 600000 };
+    await json(schedule, 200, 'PUT', rescheduled, admin);
+    assert.match((await json(inbox, 200, 'GET', undefined, viewer)).items[0].message, /time .* changed/i);
+    await json(schedule, 200, 'PUT', { ...rescheduled, status: 'cancelled', revision: 2 }, admin);
+    assert.match((await json(inbox, 200, 'GET', undefined, viewer)).items[0].message, /cancelled/i);
+    const settings = { giveaway: false, win: true, stream: false };
+    await json(inbox + '/preferences', 400, 'PATCH', { giveaway: false }, viewer);
+    assert.deepEqual((await json(inbox + '/preferences', 200, 'PATCH', settings, viewer)).preferences, settings);
+    assert.equal((await json(inbox + '/unread', 200, 'GET', undefined, viewer)).unread, 1);
+    assert.equal((await json(inbox, 200, 'GET', undefined, viewer)).items[0].id, winningAlert.id);
+    assert.equal((await json(inbox + '/' + winningAlert.id, 200, 'PATCH', undefined, viewer)).unread, 0);
+    await json(inbox + '/preferences', 200, 'PATCH', { giveaway: true, win: true, stream: true }, viewer);
+    const before = await json(inbox, 200, 'GET', undefined, viewer);
+    assert.equal(before.unread, 4);
+    assert.equal((await json(inbox + '/read-all', 200, 'PATCH', { through: before.items[0].id }, viewer)).unread, 0);
+    assert.equal((await json(inbox + '/unread', 200, 'GET', undefined, other)).unread, 4);
+    await json(schedule, 200, 'PUT', { ...rescheduled, status: 'draft', revision: 3 }, admin);
+    assert.deepEqual((await json(inbox, 200, 'GET', undefined, viewer)).items.map((item) => item.kind), ['win', 'giveaway']);
+    await json(inbox + '?before=' + winningAlert.id, 200, 'GET', undefined, viewer);
+  });
+
   await json('/api/admin/backups', 401);
   const backups = await Promise.all([
     json('/api/admin/backups', 200, 'POST', {}, admin),

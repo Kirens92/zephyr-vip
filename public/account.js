@@ -2,7 +2,7 @@
   'use strict';
   const { api, esc, ready, S, fmtDate, avatar, toast } = window.ZV;
   const path = location.pathname.replace(/\/$/, '');
-  const pages = { activity: 'Recent activity', points: 'Points history', achievements: 'Achievements', settings: 'Profile settings' };
+  const pages = { activity: 'Recent activity', points: 'Points history', achievements: 'Achievements', settings: 'Profile settings', notifications: 'Notifications' };
   const page = path.split('/').at(-1);
   const nav = document.getElementById('accountNav');
   const content = document.getElementById('accountContent');
@@ -74,6 +74,11 @@
     nav.querySelector(`a[href="/account/${current}"]`).setAttribute('aria-current', 'page');
     if (current === 'profile') return;
     document.getElementById('accountOverview').hidden = true;
+    if (current === 'notifications') {
+      document.getElementById('accountIntro').hidden = true;
+      document.getElementById('accountInbox').hidden = false;
+      return;
+    }
     document.getElementById('accountPanel').hidden = false;
     document.getElementById('accountHeading').textContent = pages[current];
     try {
