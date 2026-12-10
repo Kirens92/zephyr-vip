@@ -1,0 +1,174 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { createHash, createHmac } = require('node:crypto');
+const { once } = require('node:events');
+const { mkdtemp, rm, writeFile } = require('node:fs/promises');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { test } = require('node:test');
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return server.address().port;
+}
+
+const digest = (value) => createHash('sha256').update(value).digest('hex');
+const cookiePair = (response, name) => response.headers.getSetCookie().find((item) => item.startsWith(name + '='))?.split(';')[0];
+
+test('production routes, Kick sign-in, draw proof and SQLite recovery', { timeout: 30000 }, async (t) => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'zephyr-test-'));
+  const dbFile = path.join(tmp, 'test.db');
+  const oldDb = new DatabaseSync(dbFile);
+  oldDb.exec(`CREATE TABLE users (
+    id INTEGER PRIMARY KEY, kick_id TEXT UNIQUE NOT NULL, username TEXT NOT NULL, avatar TEXT, created_at INTEGER NOT NULL
+  ); INSERT INTO users VALUES (1, '100', 'ExistingViewer', NULL, 1);`);
+  oldDb.close();
+  let child;
+
+  const challenges = new Map();
+  const provider = http.createServer(async (req, res) => {
+    let response = { data: [] };
+    if (req.url === '/oauth/token') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = new URLSearchParams(Buffer.concat(chunks).toString());
+      const challenge = createHash('sha256').update(body.get('code_verifier')).digest('base64url');
+      if (challenges.get(body.get('code')) !== challenge) {
+        res.writeHead(400).end('{}');
+        return;
+      }
+      response = { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 7200 };
+    }
+    if (req.url === '/public/v1/users') response = { data: [{ user_id: 100, name: 'ExistingViewer' }] };
+    if (req.url === '/public/v1/channels') response = { data: [{ slug: 'test-channel' }] };
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(response));
+  });
+  const kickOrigin = 'http://127.0.0.1:' + await listen(provider);
+  t.after(async () => {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const finished = once(child, 'exit');
+      child.kill();
+      await finished;
+    }
+    provider.closeAllConnections();
+    await new Promise((resolve) => provider.close(resolve));
+    await rm(tmp, { recursive: true, force: true });
+  });
+
+  const reservation = http.createServer();
+  const port = await listen(reservation);
+  await new Promise((resolve) => reservation.close(resolve));
+  const base = `http://127.0.0.1:${port}`;
+  const admin = { 'X-Admin-Token': 'test-owner' };
+  child = spawn(process.execPath, ['--no-warnings', path.resolve(__dirname, '../server.js')], {
+    env: { ...process.env, PORT: String(port), BASE_URL: base, DB_FILE: dbFile, NODE_ENV: 'production',
+      ADMIN_TOKEN: admin['X-Admin-Token'], KICK_CLIENT_ID: 'test-id', KICK_CLIENT_SECRET: 'test-secret',
+      KICK_API_BASE: kickOrigin, KICK_ID_BASE: kickOrigin, SITE_TIMEZONE: 'Europe/Warsaw', BRAND_NAME: 'TheGamblersHub' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  child.stderr.on('data', (data) => { log += data; });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Server did not start: ' + log)), 10000);
+    child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Server exited (${code}): ${log}`)); });
+    child.stdout.on('data', (data) => { if (data.includes('running on')) { clearTimeout(timer); resolve(); } });
+  });
+
+  const request = (url, method = 'GET', body, headers = {}) => fetch(base + url, {
+    redirect: 'manual', method, headers: { Origin: base, 'Content-Type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = async (url, status, ...opts) => {
+    const response = await request(url, ...opts);
+    assert.equal(response.status, status, url);
+    return response.json();
+  };
+  const callback = (url, code, cookies = '') => request(
+    '/auth/kick/callback?' + new URLSearchParams({ state: url.searchParams.get('state'), code }), 'GET', undefined, { Cookie: cookies }
+  );
+
+  for (const route of ['/', '/leaderboard', '/giveaways', '/partners', '/winners', '/fair-play', '/faq', '/profile',
+    '/hunts', '/shop', '/community', '/schedule', '/responsible-gambling', '/terms', '/privacy', '/admin', '/overlay']) {
+    const response = await request(route);
+    assert.equal(response.status, 200, route);
+    assert.doesNotMatch(await response.text(), /id="devDlg"/, route);
+  }
+  assert.deepEqual(await json('/healthz', 200), { ok: true });
+  assert.equal((await json('/api/state', 200)).devLogin, false);
+  await json('/auth/dev-login', 404, 'POST', { username: 'DemoUser' });
+  await json('/api/admin/giveaways', 401);
+
+  const start = await request('/auth/kick/login');
+  const authorize = new URL(start.headers.get('location'));
+  const loginCookie = cookiePair(start, 'kick_login_state');
+  assert.ok(loginCookie);
+  assert.match(start.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
+  assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
+  challenges.set('viewer-code', authorize.searchParams.get('code_challenge'));
+  assert.equal((await callback(authorize, 'viewer-code')).headers.get('location'), '/?login=error');
+  const signedIn = await callback(authorize, 'viewer-code', loginCookie);
+  assert.equal(signedIn.headers.get('location'), '/?login=ok');
+  const sid = cookiePair(signedIn, 'sid');
+  assert.ok(sid);
+  assert.equal((await callback(authorize, 'viewer-code', loginCookie)).headers.get('location'), '/?login=error');
+  assert.equal((await json('/api/state', 200, 'GET', undefined, { Cookie: sid })).me.username, 'ExistingViewer');
+
+  const expiredStart = await request('/auth/kick/login');
+  const expired = new URL(expiredStart.headers.get('location'));
+  const db = new DatabaseSync(dbFile);
+  db.prepare('UPDATE oauth_states SET created_at=? WHERE state=?').run(Date.now() - 11 * 60000, expired.searchParams.get('state'));
+  db.close();
+  challenges.set('old-code', expired.searchParams.get('code_challenge'));
+  assert.equal((await callback(expired, 'old-code', cookiePair(expiredStart, 'kick_login_state'))).headers.get('location'), '/?login=error');
+
+  const channelStart = await request('/api/admin/channel/connect', 'POST', {}, admin);
+  assert.equal(channelStart.status, 200);
+  const connectUrl = new URL((await channelStart.json()).url);
+  challenges.set('channel-code', connectUrl.searchParams.get('code_challenge'));
+  const connected = await callback(connectUrl, 'channel-code', cookiePair(channelStart, 'kick_channel_state'));
+  assert.equal(connected.headers.get('location'), '/admin?channel=connected');
+  assert.equal((await json('/api/state', 200)).channel.connected, true);
+
+  const { id } = await json('/api/admin/giveaways', 201, 'POST', {
+    title: 'Release check giveaway', prize: 'Test prize', endsAt: Date.now() + 600000, requireFollow: false,
+  }, admin);
+  const proofUrl = `/api/giveaways/${id}/proof`;
+  const commitment = await json(proofUrl, 200);
+  assert.equal(commitment.serverSeed, undefined);
+  await json(`/api/giveaways/${id}/join`, 200, 'POST', {}, { Cookie: sid });
+  const drawUrl = `/api/admin/giveaways/${id}/draw`;
+  const draws = await Promise.all([request(drawUrl, 'POST', {}, admin), request(drawUrl, 'POST', {}, admin)]);
+  assert.deepEqual(draws.map((response) => response.status).sort(), [200, 409]);
+  const proof = await json(proofUrl, 200);
+  assert.equal(digest(proof.serverSeed), commitment.seedHash);
+  assert.equal(proof.entriesHash, digest(proof.entries.map((entry) => entry.k).join(',')));
+  assert.equal(proof.hmac, createHmac('sha256', proof.serverSeed).update(`${id}:${proof.entriesHash}`).digest('hex'));
+  assert.equal(proof.winner.username, 'ExistingViewer');
+
+  await json('/api/admin/backups', 401);
+  const backups = await Promise.all([
+    json('/api/admin/backups', 200, 'POST', {}, admin),
+    json('/api/admin/backups', 200, 'POST', {}, admin),
+  ]);
+  assert.notEqual(backups[0].name, backups[1].name);
+  const download = await request('/api/admin/backups/' + backups[0].name, 'GET', undefined, admin);
+  assert.equal(download.status, 200);
+  const restoredPath = path.join(tmp, 'restored.db');
+  await writeFile(restoredPath, Buffer.from(await download.arrayBuffer()));
+  const restored = new DatabaseSync(restoredPath, { readOnly: true });
+  try {
+    assert.equal(restored.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    assert.equal(restored.prepare('SELECT username FROM users WHERE id=1').get().username, 'ExistingViewer');
+    assert.equal(restored.prepare('SELECT draw_hmac FROM giveaways WHERE id=?').get(id).draw_hmac, proof.hmac);
+  } finally { restored.close(); }
+  await json('/auth/logout', 200, 'POST', {}, { Cookie: sid });
+  assert.equal((await json('/api/state', 200, 'GET', undefined, { Cookie: sid })).me, null);
+});

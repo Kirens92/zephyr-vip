@@ -55,7 +55,7 @@
   }
   function startLogin() {
     if (S.app.kickLogin) location.href = '/auth/kick/login';
-    else if (S.app.devLogin) $('#devDlg').showModal();
+    else if (S.app.devLogin) $('#devDlg')?.showModal();
     else toast('Logowanie przez Kick nie jest jeszcze skonfigurowane.', 'err');
   }
   $('#devForm')?.addEventListener('submit', async (e) => {

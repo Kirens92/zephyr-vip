@@ -40,6 +40,7 @@ if (!ADMIN_TOKEN) {
 }
 const SECURE_COOKIE = BASE_URL.startsWith('https://');
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
+const OAUTH_STATE_TTL = 10 * 60 * 1000;
 
 // ---------- db ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
@@ -232,9 +233,11 @@ function readRaw(req, limit = 512 * 1024) {
   });
 }
 function parseCookies(req) {
-  const out = {};
+  const out = Object.create(null);
   for (const part of (req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('='); if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    const i = part.indexOf('=');
+    if (i <= 0) continue;
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* skip malformed cookies */ }
   }
   return out;
 }
@@ -261,7 +264,14 @@ function csrfCheck(req) {
   const origin = req.headers.origin;
   if (!origin || origin !== new URL(BASE_URL).origin) {
     // allow same-host in dev (e.g. 127.0.0.1 vs localhost)
-    if (!(origin && !PROD && new URL(origin).port === String(PORT))) throw httpErr(403, 'Bad origin');
+    let localDev = false;
+    if (origin && !PROD) {
+      try {
+        const u = new URL(origin);
+        localDev = u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) && u.port === String(PORT);
+      } catch { /* reject malformed origins below */ }
+    }
+    if (!localDev) throw httpErr(403, 'Bad origin');
   }
 }
 const buckets = new Map();
@@ -391,38 +401,58 @@ route('GET', /^\/api\/giveaways\/(\d+)\/proof$/, (req, res, m) => {
 });
 
 // ----- auth -----
+const kickStateCookie = (kind) => kind === 'channel' ? 'kick_channel_state' : 'kick_login_state';
+function beginKickOAuth(kind, scope) {
+  const state = rnd(24), verifier = rnd(48), now = Date.now();
+  run('DELETE FROM oauth_states WHERE created_at<=?', now - OAUTH_STATE_TTL);
+  run('INSERT INTO oauth_states(state,verifier,created_at,kind) VALUES(?,?,?,?)', state, verifier, now, kind);
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const url = new URL(`${KICK_ID_URL}/oauth/authorize`);
+  url.search = new URLSearchParams({
+    client_id: KICK_ID, response_type: 'code', redirect_uri: `${BASE_URL}/auth/kick/callback`,
+    scope, code_challenge: challenge, code_challenge_method: 'S256', state,
+  }).toString();
+  return { url: url.toString(), stateCookie: cookie(kickStateCookie(kind), state, OAUTH_STATE_TTL / 1000) };
+}
+
 route('GET', /^\/auth\/kick\/login$/, (req, res) => {
   if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   rateLimit(req, 'login', 30, 60000);
-  const state = rnd(24), verifier = rnd(48);
-  run('DELETE FROM oauth_states WHERE created_at<?', Date.now() - 600000);
-  run('INSERT INTO oauth_states(state,verifier,created_at) VALUES(?,?,?)', state, verifier, Date.now());
-  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  const u = new URL(`${KICK_ID_URL}/oauth/authorize`);
-  u.search = new URLSearchParams({
-    client_id: KICK_ID, response_type: 'code', redirect_uri: `${BASE_URL}/auth/kick/callback`,
-    scope: 'user:read', code_challenge: challenge, code_challenge_method: 'S256', state,
-  }).toString();
-  send(res, 302, '', { Location: u.toString() });
+  const { url, stateCookie } = beginKickOAuth('login', 'user:read');
+  send(res, 302, '', { Location: url, 'Set-Cookie': stateCookie, 'Cache-Control': 'no-store' });
 });
 
 route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
   if (!KICK_ON) throw httpErr(503, 'Kick OAuth is not configured');
   const code = url.searchParams.get('code'), state = url.searchParams.get('state');
-  const st = state && q1('SELECT * FROM oauth_states WHERE state=?', state);
-  if (!code || !st) return send(res, 302, '', { Location: '/?login=error' });
-  run('DELETE FROM oauth_states WHERE state=?', state);
+  const kind = state && q1('SELECT kind FROM oauth_states WHERE state=?', state)?.kind;
+  const cookieName = kickStateCookie(kind);
+  if (!state || !kind || !safeEq(parseCookies(req)[cookieName] || '', state)) {
+    return send(res, 302, '', { Location: '/?login=error', 'Cache-Control': 'no-store' });
+  }
+  const st = q1('DELETE FROM oauth_states WHERE state=? AND created_at>? RETURNING verifier,kind', state, Date.now() - OAUTH_STATE_TTL);
+  const cleared = cookie(cookieName, '', 0);
+  res.setHeader('Set-Cookie', cleared);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!code || !st) return send(res, 302, '', { Location: kind === 'channel' ? '/admin?channel=error' : '/?login=error' });
   if (st.kind === 'channel' && hooks.channelCallback) return hooks.channelCallback(res, code, st.verifier);
   try {
-    const tok = await fetch(`${KICK_ID_URL}/oauth/token`, {
+    const tokenResponse = await fetch(`${KICK_ID_URL}/oauth/token`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({
         grant_type: 'authorization_code', client_id: KICK_ID, client_secret: KICK_SECRET,
         redirect_uri: `${BASE_URL}/auth/kick/callback`, code_verifier: st.verifier, code,
       }),
-    }).then((r) => r.json());
+    });
+    if (!tokenResponse.ok) throw new Error(`token request failed (${tokenResponse.status})`);
+    const tok = await tokenResponse.json();
     if (!tok.access_token) throw new Error('no token');
-    const info = await fetch(`${KICK_API}/public/v1/users`, { headers: { Authorization: `Bearer ${tok.access_token}` } }).then((r) => r.json());
+    const userResponse = await fetch(`${KICK_API}/public/v1/users`, {
+      headers: { Authorization: `Bearer ${tok.access_token}` }, signal: AbortSignal.timeout(10000),
+    });
+    if (!userResponse.ok) throw new Error(`user request failed (${userResponse.status})`);
+    const info = await userResponse.json();
     const k = info?.data?.[0];
     if (!k?.user_id || !k?.name) throw new Error('no user');
     const avatar = typeof k.profile_picture === 'string' && k.profile_picture.startsWith('https://') ? k.profile_picture : null;
@@ -430,7 +460,7 @@ route('GET', /^\/auth\/kick\/callback$/, async (req, res, m, url) => {
     const user = upsertUser(k.user_id, k.name, avatar);
     const sid = newSession(user.id);
     const extra = hooks.afterLogin ? hooks.afterLogin(req, user, isNew) : [];
-    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
+    send(res, 302, '', { Location: '/?login=ok', 'Set-Cookie': [cleared, cookie('sid', sid, SESSION_TTL / 1000), ...extra] });
   } catch (e) {
     console.error('[kick oauth]', e.message);
     send(res, 302, '', { Location: '/?login=error' });
@@ -658,7 +688,7 @@ route('GET', /^\/api\/admin\/stats$/, (req, res, m, url) => {
 
 // ---------- feature modules ----------
 const ctx = {
-  db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit,
+  db, q, q1, run, tx, getSetting, setSetting, route, httpErr, send, sendJson, readJson, readRaw, requireAdmin, requireUser, currentUser, rateLimit, beginKickOAuth,
   monthKey, monthEndsAt, dayKey, sha256, rnd, safeEq, upsertUser, addColumn, wonThisMonth, hooks, DB_FILE, clientIp, parseCookies, cookie, countryOf, promoBlock, csvCodes, createGiveaway, drawGiveaway, logEvent, isBot, MIME,
   env: { BRAND, PROD, BASE_URL, TZ, KICK_ID, KICK_SECRET, KICK_ON, KICK_API, KICK_ID_URL, KICK_CHANNEL, secret: () => E.SECRET_KEY || ADMIN_TOKEN },
 };
@@ -683,6 +713,7 @@ function renderPage(name) {
   if (PROD && tplCache.has(name)) return tplCache.get(name);
   let html = fs.readFileSync(path.join(VIEWS, `${name}.html`), 'utf8');
   html = html.replace(/<!--#include ([a-z-]+)-->/g, (m, n) => fs.readFileSync(path.join(VIEWS, 'partials', `${n}.html`), 'utf8'));
+  html = html.replace('<!--#dev-login-->', DEV_LOGIN ? fs.readFileSync(path.join(VIEWS, 'partials', 'dev-login.html'), 'utf8') : '');
   html = html.replace(/\{\{BRAND\}\}/g, BRAND.replace(/[<>&"']/g, ''));
   html = html.replace(/\{\{BASE_URL\}\}/g, String(BASE_URL || '').replace(/\/$/, '').replace(/[<>&"']/g, ''));
   html = html.replace(/\{\{BRAND_HTML\}\}/g, (() => { const b = BRAND.replace(/[<>&"']/g, ''); const m = /^(.*?)(hub)$/i.exec(b); return m && m[1] ? `${m[1]}<em>${m[2]}</em>` : b; })());

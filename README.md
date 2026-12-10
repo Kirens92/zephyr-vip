@@ -38,6 +38,12 @@ node --no-warnings server.js     # requires Node >= 22.5, no npm dependencies
 
 Run the app as a **single replica** (SQLite, in-memory rate limits).
 
+### Release checks
+
+- Run `npm test` before deployment. The checks use a temporary SQLite database and a local Kick API stand-in.
+- Before updating Coolify, create a database backup from **Admin → Team & security → Back up now**. Store it off-server with encryption, along with a separate copy of the uploads. Keep the existing app secrets available for restore.
+- Verify a downloaded database on a separate instance with its own data directory. After deployment, check `/healthz`, complete a Kick sign-in and confirm an existing draw on its verification page.
+
 ## Kick channel integration (follows and points)
 
 Kick's public API has **no endpoint to check whether a user follows a channel and none that exposes a viewer's channel points**. This project therefore uses Kick **webhooks**:
